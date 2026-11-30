@@ -5,9 +5,10 @@ Welcome — this is the entry point for new developers joining the EMS projects.
 - Read the Git Usage guidelines: [Git Usage](general/git/git-usage.md)
 - Read the Git Flow & PR System: [Git Flow & PR System](general/git/git-flow-pr.md)
 
-## Other Files
+## Frontend
 
-- 
+- Frontend standards (Next.js, Vite + React, Expo + React Native): [frontend/README.md](frontend/README.md)
+- AI agent setup (Claude Code and Cursor plugin): [frontend/AI-PLUGIN-SETUP.md](frontend/AI-PLUGIN-SETUP.md)
 
 ## How to contribute
 

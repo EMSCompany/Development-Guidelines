@@ -4,21 +4,27 @@ Library-specific wiring for projects on React Hook Form. The library selection r
 
 ## Setup
 
-- The form instance MUST be created with `useForm`, typed by the schema, and validated with `zodResolver`.
+- The form instance MUST be created with `useForm` and validated with `zodResolver`.
+- Form types SHOULD be inferred from `zodResolver(schema)`, which gives `handleSubmit` the schema's output type.
+- Explicit generics MUST use the three-generic form: `useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>`. A single generic (`useForm<T>`) pins input and output to one type and conflicts with `zodResolver` once the schema has defaults, coercion, or transforms.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
 
 ```tsx
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import {
-  bugReportSchema,
-  type BugReportValues,
-} from "@/domains/bug-report/schema";
+import { bugReportSchema } from "@/domains/bug-report/schema";
 
-const form = useForm<BugReportValues>({
+const form = useForm({
   resolver: zodResolver(bugReportSchema),
   mode: "onTouched",
   defaultValues: { title: "", description: "" },
+});
+```
+
+```tsx
+// ❌ One generic pins input and output together; wrong once the schema transforms
+const form = useForm<BugReportValues>({
+  resolver: zodResolver(bugReportSchema),
 });
 ```
 
@@ -39,26 +45,36 @@ useForm({ resolver: zodResolver(schema), mode: "onChange" });
 
 ## Controller
 
-- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives; they are controlled components.
-- `isInvalid` comes from `fieldState.invalid`, fed into the shared error contract.
+- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives: one wiring pattern covers every control, and `fieldState` feeds the error contract.
+- The invalid state MUST come from `fieldState.invalid` and feed the shared error contract (see [`forms.md`](./forms.md)).
 
 ```tsx
 // ✅ Controller drives the field; error contract satisfied
 <Controller
   name="title"
   control={form.control}
-  render={({ field, fieldState }) => (
-    <Field data-invalid={fieldState.invalid}>
-      <FieldLabel htmlFor={field.name}>Title</FieldLabel>
-      <Input {...field} id={field.name} aria-invalid={fieldState.invalid} />
-      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-    </Field>
-  )}
+  render={({ field, fieldState }) => {
+    const errorId = `${field.name}-error`;
+    return (
+      <Field data-invalid={fieldState.invalid}>
+        <FieldLabel htmlFor={field.name}>Title</FieldLabel>
+        <Input
+          {...field}
+          id={field.name}
+          aria-invalid={fieldState.invalid}
+          aria-describedby={fieldState.invalid ? errorId : undefined}
+        />
+        {fieldState.invalid && (
+          <FieldError id={errorId} errors={[fieldState.error]} />
+        )}
+      </Field>
+    );
+  }}
 />
 ```
 
 ```tsx
-// ❌ register on a controlled registry input: value/onChange not wired correctly
+// ❌ register: a second wiring pattern, and no fieldState for the error contract
 <Input {...form.register("title")} />
 ```
 
@@ -71,30 +87,59 @@ The control determines how `field` connects. Two patterns only.
 - Text controls MUST spread `field` directly.
 
 ```tsx
-// ✅
-<Input {...field} id={field.name} aria-invalid={fieldState.invalid} />
-<Textarea {...field} id={field.name} aria-invalid={fieldState.invalid} />
+// ✅ errorId as in Controller above
+<Textarea
+  {...field}
+  id={field.name}
+  aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
+/>
 ```
 
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
 
-- Non-text controls MUST bind `field.value` and `field.onChange` explicitly. MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST bind `field.value` and pass only the new value to `field.onChange`, as in `onValueChange={(value) => field.onChange(value)}` (see [`forms.md`](./forms.md#primitives)). MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST also bind `onBlur={field.onBlur}` on their focusable element (the `SelectTrigger` for a Select). `onTouched` validation starts on the first blur, so without it these controls are never validated before submit.
+- Non-text controls SHOULD bind `ref={field.ref}` on the focusable element, so focus moves to the first invalid field on submit.
 
 ```tsx
-// ✅ Select
-<Select name={field.name} value={field.value} onValueChange={field.onChange}>
-  <SelectTrigger id="language" aria-invalid={fieldState.invalid}>
-    <SelectValue placeholder="Select" />
+// ✅ Select: items let the trigger show the label; blur and ref on the trigger
+// priorities: { label: string; value: string }[]
+<Select
+  items={priorities}
+  name={field.name}
+  value={field.value}
+  onValueChange={(value) => field.onChange(value)}
+>
+  <SelectTrigger
+    id={field.name}
+    ref={field.ref}
+    onBlur={field.onBlur}
+    aria-invalid={fieldState.invalid}
+    aria-describedby={fieldState.invalid ? errorId : undefined}
+  >
+    <SelectValue placeholder="Select a priority" />
   </SelectTrigger>
-  <SelectContent>{/* items */}</SelectContent>
+  <SelectContent>
+    {priorities.map((item) => (
+      <SelectItem key={item.value} value={item.value}>
+        {item.label}
+      </SelectItem>
+    ))}
+  </SelectContent>
 </Select>
+```
 
-// ✅ Switch
+```tsx
+// ✅ Switch: only the checked value reaches field.onChange
 <Switch
   id={field.name}
+  ref={field.ref}
   checked={field.value}
-  onCheckedChange={field.onChange}
+  onCheckedChange={(checked) => field.onChange(checked)}
+  onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
 />
 ```
 
@@ -118,7 +163,9 @@ The control determines how `field` connects. Two patterns only.
         : field.value.filter((v) => v !== task.id),
     )
   }
+  onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
 />
 ```
 
@@ -154,35 +201,46 @@ const { fields, append, remove } = useFieldArray({
   name: "emails",
 });
 
-{
-  fields.map((field, index) => (
+<FieldGroup>
+  {fields.map((field, index) => (
     <Controller
       key={field.id}
       name={`emails.${index}.address`}
       control={form.control}
-      render={({ field: f, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <Input {...f} aria-invalid={fieldState.invalid} />
-          {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-        </Field>
-      )}
+      render={({ field: f, fieldState }) => {
+        const errorId = `${f.name}-error`;
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <Input
+              {...f}
+              id={f.name}
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.invalid ? errorId : undefined}
+            />
+            {fieldState.invalid && (
+              <FieldError id={errorId} errors={[fieldState.error]} />
+            )}
+          </Field>
+        );
+      }}
     />
-  ));
-}
+  ))}
+</FieldGroup>;
 ```
 
 ```tsx
 // ❌ Index key: removing an item misattributes state to the wrong row
-{
-  fields.map((field, index) => (
+<FieldGroup>
+  {fields.map((field, index) => (
     <Controller key={index} name={`emails.${index}.address`} /* ... */ />
-  ));
-}
+  ))}
+</FieldGroup>
 ```
 
 ## Server errors
 
-- Server-side validation failures MUST be mapped back onto the offending fields with `setError`. A toast MAY accompany it but MUST NOT be the only signal.
+- Server-side validation failures MUST be mapped back onto the offending fields with `setError`.
+- A toast MAY accompany the field error. MUST NOT make it the only signal.
 
 ```tsx
 // ✅ Field-level server error lands on the field
@@ -199,4 +257,33 @@ async function onSubmit(values: BugReportValues) {
 ```tsx
 // ❌ Toast only: the field stays visually valid, user cannot see what to fix
 if (!result.ok) toast.error(result.error);
+```
+
+## React Native wiring
+
+### Stack C
+
+- MUST NOT spread `field` onto a `TextInput`. MUST bind `value={field.value}`, `onChangeText={field.onChange}`, and `onBlur={field.onBlur}`.
+- There is no `<form>` element on native. Submit MUST be `onPress={form.handleSubmit(onSubmit)}` on the submit button, and the last input's `onSubmitEditing` MUST call the same handler.
+
+```tsx
+// ✅ TextInput wiring through Controller
+<Controller
+  name="email"
+  control={form.control}
+  render={({ field }) => (
+    <Input
+      value={field.value}
+      onChangeText={field.onChange}
+      onBlur={field.onBlur}
+      returnKeyType="done"
+      onSubmitEditing={form.handleSubmit(onSubmit)}
+    />
+  )}
+/>
+```
+
+```tsx
+// ❌ Web spread on native: onChange receives a native event, not the text
+<Input {...field} />
 ```

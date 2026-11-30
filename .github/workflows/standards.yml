@@ -1,0 +1,44 @@
+name: standards
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Plugin copies match the standards
+        run: |
+          node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
+          git diff --exit-code -- frontend/claude-plugin
+          test -z "$(git status --porcelain -- frontend/claude-plugin)"
+
+      - name: Markdown links resolve
+        run: node .github/scripts/check-links.mjs
+
+      - name: Manifests are valid JSON
+        run: |
+          for f in .claude-plugin/marketplace.json .cursor-plugin/marketplace.json \
+            frontend/claude-plugin/circleone-frontend/.claude-plugin/plugin.json \
+            frontend/claude-plugin/circleone-frontend/.cursor-plugin/plugin.json; do
+            node -e "JSON.parse(require('fs').readFileSync('$f', 'utf8'))" || { echo "Invalid JSON: $f"; exit 1; }
+          done
+
+      # Not --strict: the missing plugin `version` is intentional (every commit is a release).
+      - name: Claude Code plugin validation
+        run: |
+          npm install --global @anthropic-ai/claude-code
+          claude plugin validate .
+          claude plugin validate ./frontend/claude-plugin/circleone-frontend
