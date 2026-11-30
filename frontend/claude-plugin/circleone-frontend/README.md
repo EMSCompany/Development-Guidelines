@@ -4,12 +4,12 @@ Claude Code and Cursor plugin that makes AI agents follow [Circleone's frontend 
 
 ## What's inside
 
-- `skills/frontend-standards/SKILL.md` — the skill agents load automatically when doing frontend work. It routes them to the right rule files per task.
+- `skills/frontend-standards/SKILL.md` — the skill agents load when a task matches its description (any frontend code work). It routes them to the right rule files per task.
 - `skills/frontend-standards/rules/` — **generated** compact digests (all rules, no example code). What agents read by default.
 - `skills/frontend-standards/references/` — **generated** verbatim copies including the ✅/❌ examples. Agents open these on demand when a pattern is ambiguous.
 - `scripts/sync-references.mjs` — generates both directories from the guideline sources. Never edit `rules/` or `references/` directly.
 
-`tooling/`, `README.md`, and `temp-front.md` are intentionally not bundled — editor/lint setup is enforced by CI, not by the agent.
+`frontend/README.md`, `AI-PLUGIN-SETUP.md`, and `audits/` are not bundled: `SKILL.md` is the router, and audits are review history, not rules.
 
 ## Updating
 

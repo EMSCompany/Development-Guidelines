@@ -1,6 +1,6 @@
 # AI agent setup: circleone-frontend plugin
 
-The frontend standards are packaged as a plugin in [`claude-plugin/circleone-frontend/`](./claude-plugin/circleone-frontend/). This repo is the marketplace for both **Claude Code** and **Cursor**. Once installed, the agent loads the standards whenever it writes or reviews frontend code — no prompting needed.
+The frontend standards are packaged as a plugin in [`claude-plugin/circleone-frontend/`](./claude-plugin/circleone-frontend/). This repo is the marketplace for both **Claude Code** and **Cursor**. Once installed, the agent loads the standards when a task matches the skill description (any frontend code work). You can also invoke it explicitly with `/circleone-frontend:frontend-standards`.
 
 **Why a plugin instead of a plain skill?** A skill copied into each project's `.claude/skills/` or `.cursor/skills/` goes stale the moment the guidelines change. A plugin is installed from this repo, so every project gets one install, centralized updates on every commit, and team auto-enable.
 
@@ -8,55 +8,17 @@ The frontend standards are packaged as a plugin in [`claude-plugin/circleone-fro
 
 Marketplace manifests live at the **root** of `Development-Guidelines` (not inside `frontend/`):
 
-- Claude Code: `.claude-plugin/marketplace.json`
-- Cursor: `.cursor-plugin/marketplace.json`
+- Claude Code: [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json)
+- Cursor: [`.cursor-plugin/marketplace.json`](../.cursor-plugin/marketplace.json)
 
 The plugin directory also has both manifests:
 
-- `.claude-plugin/plugin.json`
-- `.cursor-plugin/plugin.json`
+- [`.claude-plugin/plugin.json`](./claude-plugin/circleone-frontend/.claude-plugin/plugin.json)
+- [`.cursor-plugin/plugin.json`](./claude-plugin/circleone-frontend/.cursor-plugin/plugin.json)
 
-**1. Claude Code marketplace file** (`.claude-plugin/marketplace.json`):
+Edit those files directly. They are the source of truth, so they are not copied into this guide.
 
-```json
-{
-  "name": "circleone",
-  "owner": { "name": "Circleone Frontend Team" },
-  "description": "Circleone internal Claude Code plugins",
-  "plugins": [
-    {
-      "name": "circleone-frontend",
-      "source": "./frontend/claude-plugin/circleone-frontend",
-      "description": "Circleone frontend standards: architecture, TypeScript, components, styling, forms, naming, a11y, performance, security, tooling",
-      "category": "standards",
-      "keywords": ["frontend", "react", "nextjs", "vite", "typescript"]
-    }
-  ]
-}
-```
-
-**2. Cursor marketplace file** (`.cursor-plugin/marketplace.json`):
-
-```json
-{
-  "name": "circleone",
-  "owner": { "name": "Circleone Frontend Team" },
-  "metadata": {
-    "description": "Circleone internal Cursor plugins"
-  },
-  "plugins": [
-    {
-      "name": "circleone-frontend",
-      "source": "./frontend/claude-plugin/circleone-frontend",
-      "description": "Circleone frontend standards: architecture, TypeScript, components, styling, forms, naming, a11y, performance, security, testing",
-      "category": "standards",
-      "keywords": ["frontend", "react", "nextjs", "vite", "typescript", "expo"]
-    }
-  ]
-}
-```
-
-**3. Validate and test Claude Code locally** from the repo root:
+**1. Validate and test Claude Code locally** from the repo root:
 
 ```bash
 claude plugin validate .
@@ -64,9 +26,9 @@ claude plugin marketplace add /path/to/Development-Guidelines
 claude plugin install circleone-frontend@circleone
 ```
 
-Then in any Claude Code session, ask something like *"How should I wire a select field in a form?"* — Claude should consult the skill and answer from `code/forms.md`. You can also invoke it explicitly with `/circleone-frontend:frontend-standards`.
+Then in any Claude Code session, ask something like *"How should I wire a select field in a form?"* — Claude should consult the skill and answer from `rules/code/forms.md`. You can also invoke it explicitly with `/circleone-frontend:frontend-standards`.
 
-**4. Commit and push.** After local testing, remove the local Claude marketplace (`claude plugin marketplace remove circleone`) and re-add from GitHub (below).
+**2. Commit and push.** After local testing, remove the local Claude marketplace (`claude plugin marketplace remove circleone`) and re-add from GitHub (below).
 
 ## Claude Code: adding it to a project (recommended: team auto-install)
 
@@ -145,6 +107,16 @@ For a checkout that is not yet on the team marketplace, copy or clone the plugin
 
 Do not use `/add-plugin` for this repo: it pins a stale git ref and Update/Reinstall will not move it forward.
 
+## Companion plugins
+
+Some third-party plugins complement these standards. Each developer installs them alongside `circleone-frontend`. When a companion conflicts with these standards, these standards win; the skill tells the agent so.
+
+| Plugin | Stacks | What it adds | Install |
+| --- | --- | --- | --- |
+| Modern Web Guidance (`modern-web-guidance@googlechrome`) | A, B | Current web platform APIs and best practices, maintained by the Chrome, Edge, Firefox and MDN teams | Claude Code: `/plugin marketplace add GoogleChrome/modern-web-guidance`, then `/plugin install modern-web-guidance@googlechrome`, then turn on auto-update for `googlechrome` under `/plugin` → **Marketplaces**. Cursor and other agents: `npx modern-web-guidance@latest install`. |
+
+To propose a companion, open a PR that adds a row: what it covers, which stacks, and why these standards don't already cover it. Companions stay out of the committed project settings unless the team agrees to trust that marketplace for every developer.
+
 ## Private repo note
 
 Claude Code reads this private repo through your git credentials and never prompts for them.
@@ -156,7 +128,7 @@ Cursor team marketplace import of a private repo uses the Cursor GitHub App, not
 
 ## Updating the standards
 
-The plugin bundles **generated copies** of the guideline files (installed plugins can't read outside their own directory), in two layers: `rules/` — compact digests with the ✅/❌ example blocks stripped, which the skill reads by default — and `references/` — verbatim copies, opened on demand when an example is needed. `tooling/` is deliberately excluded; editor/lint setup is enforced by CI, not by the agent. Whenever guidelines change:
+The plugin bundles **generated copies** of the guideline files (installed plugins are copied into a cache, and files outside the plugin directory are not copied), in two layers: `rules/` — compact digests with the ✅/❌ example blocks stripped, which the skill reads by default — and `references/` — verbatim copies, opened on demand when an example is needed. Whenever guidelines change:
 
 ```bash
 node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
@@ -164,12 +136,7 @@ node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
 
 Commit the regenerated `rules/` and `references/` together with the guideline change. Because the plugin omits a `version` field, every commit counts as a new version. With auto-update on, Claude Code users get each commit in the background and load it on their next launch (or after `/reload-plugins`). Without it, they run `/plugin marketplace update circleone` and then `/reload-plugins`. Cursor users pick it up from team marketplace Auto Refresh (or a manual **Refresh** on the marketplace).
 
-To keep the copies from drifting, add this CI check to this repo:
-
-```bash
-node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
-git diff --exit-code frontend/claude-plugin
-```
+CI keeps the copies from drifting. [`.github/workflows/standards.yml`](../.github/workflows/standards.yml) regenerates them and fails if they differ from what is committed. It also checks every Markdown link and validates the plugin.
 
 ## Adding a new standards file
 

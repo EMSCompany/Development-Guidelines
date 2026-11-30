@@ -1,3 +1,6 @@
 # Guidelines for Next.js Projects
 
-This document outlines the structure and conventions for Next.js projects within our organization. It serves as a guide for developers to maintain consistency and best practices across all Next.js-based applications.
+The Next.js standards live in the frontend standards as **Stack A**:
+
+- Architecture: [`frontend/architecture/nextjs.md`](../../frontend/architecture/nextjs.md)
+- Everything else (components, styling, forms, testing, …): [`frontend/README.md`](../../frontend/README.md)
