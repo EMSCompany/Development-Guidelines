@@ -1,6 +1,6 @@
 # Forms
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. This file holds the rules common to every form. Library-specific wiring lives in the two guides:
+Applies to all three stacks; Stack C differences are under `### Stack C` subheadings. Read [`../conventions.md`](../conventions.md) first. This file holds the rules common to every form. Library-specific wiring lives in the two guides:
 
 - [`forms-react-hook-form.md`](./forms-react-hook-form.md)
 - [`forms-tanstack-form.md`](./forms-tanstack-form.md)
@@ -73,6 +73,10 @@ const bugReportSchema = z.object({
 />
 ```
 
+### Stack C
+
+- Stack C MUST provide a team-owned compound `Field` family (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, plus group parts as needed) in `shared/components/ui/field.tsx`, following the compound rules in [`components.md`](./components.md). MUST NOT hand-roll label or error markup elsewhere.
+
 ## Error contract
 
 A field in an invalid state MUST express it in all three places. Missing any one is a defect.
@@ -98,6 +102,14 @@ A field in an invalid state MUST express it in all three places. Missing any one
   {fieldState.invalid && <span className="text-destructive">Invalid</span>}
 </Field>
 ```
+
+### Stack C
+
+Native views have no DOM attributes. An invalid field MUST instead:
+
+1. mark the `Field` invalid through its context, so the label and control style themselves;
+2. render `FieldError` with the schema message;
+3. on a failed submit, announce the first error with `AccessibilityInfo.announceForAccessibility`.
 
 ## Messages
 

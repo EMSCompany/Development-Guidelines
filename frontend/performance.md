@@ -158,23 +158,39 @@ export default function DashboardPage() {
 }
 ```
 
-## Memoization
+## Memoization and React Compiler
 
-- `React.memo`, `useMemo`, and `useCallback` MUST NOT be added speculatively. The default is none.
-- `useMemo` / `useCallback` MUST be used only when the value or callback is a dependency of another hook, feeds a `memo`-wrapped child, or wraps a measurably expensive computation.
-- `React.memo` MUST be used only for a component that re-renders often with reference-stable props and has a measured render cost.
-- A memoization kept for performance SHOULD cite the measurement (profiler, benchmark) in a comment. One with no justification is removable in review.
-- This is the performance rationale; the component-authoring rule is in [`code/components.md`](./code/components.md). The two MUST NOT conflict.
+React Compiler memoizes components and hooks automatically. It replaces most hand-written `memo`, `useMemo`, and `useCallback`.
+
+- React Compiler MUST be enabled:
+  - Stack A: `reactCompiler: true` in `next.config.ts`.
+  - Stack B: `@vitejs/plugin-react`'s `reactCompilerPreset` with `@rolldown/plugin-babel`.
+  - Stack C: `experiments.reactCompiler: true` in the app config.
+- Experimental compiler options MUST NOT be enabled.
+- New code MUST NOT add `React.memo`, `useMemo`, or `useCallback` for performance.
+- `useMemo` / `useCallback` MAY be used as an escape hatch when exact control is needed, for example to keep an effect dependency stable. Each use MUST carry a comment saying why.
+- Existing memoization MUST NOT be removed without tests that cover the component. Removing it can change what the compiler outputs.
+- Code the compiler cannot optimize (reported by `eslint-plugin-react-hooks`, see [`tooling/lint-format.md`](./tooling/lint-format.md)) MUST be fixed to follow the Rules of React, not memoized by hand.
+- This is the single memoization rule; [`code/components.md`](./code/components.md) links here.
 
 ```tsx
-// ✅ Memo earns its place: stable dep feeding a memoized child
-const onSelect = useCallback((id: string) => setSelected(id), []);
-return <ExpensiveList items={items} onSelect={onSelect} />;
+// ✅ No manual memoization: the compiler keeps the callback and the child stable
+function OrderPicker({ orders }: OrderPickerProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  return <ExpensiveList items={orders} onSelect={(id) => setSelectedId(id)} />;
+}
 ```
 
 ```tsx
-// ❌ Wrapping a cheap value that nothing downstream depends on
+// ❌ Hand-written memoization in new code, duplicating the compiler's work
+const onSelect = useCallback((id: string) => setSelectedId(id), []);
 const label = useMemo(() => `${user.firstName} ${user.lastName}`, [user]);
+```
+
+```tsx
+// ✅ Escape hatch with a stated reason
+// Stable identity required: the subscription effect below must not re-run on every render.
+const onMessage = useCallback((event: MessageEvent) => handleMessage(event), [handleMessage]);
 ```
 
 ## Input responsiveness (INP)

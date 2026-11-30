@@ -1,6 +1,13 @@
 # TypeScript
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. Lint enforcement lives in [`../tooling/lint-format.md`](../tooling/lint-format.md).
+Applies to all three stacks. Read [`../conventions.md`](../conventions.md) first. Lint enforcement lives in [`../tooling/lint-format.md`](../tooling/lint-format.md).
+
+## TypeScript version
+
+- The `typescript` package MUST resolve to TypeScript 6.0.x while typed linting is enabled. TypeScript 7 ships no compiler API, so typescript-eslint and `eslint-config-next` cannot load it.
+- A project MAY run TypeScript 7's `tsc` for type checking, installed under a separate package alias, as long as `typescript` itself stays on 6.0.x.
+- Code MUST compile under TypeScript 6.0 without `ignoreDeprecations`, so the later move to TypeScript 7 stays mechanical.
+- On Stack C, the TypeScript version MUST follow the Expo SDK pin (`npx expo install typescript`).
 
 ## Required tsconfig flags
 
@@ -12,8 +19,10 @@ These compiler options MUST be set. A project MUST NOT relax them locally withou
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
+    "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true,
     "moduleResolution": "bundler",
@@ -94,7 +103,7 @@ async function getUser(id: string): Promise<User> {
 
 ## `enum`
 
-- MUST NOT use `enum`. Use a `const` object with `as const` and a derived union type.
+- MUST NOT use `enum`. Use a `const` object with `as const` and a derived union type. `erasableSyntaxOnly` makes the compiler enforce this.
 - Reason: `enum` emits runtime code, has surprising numeric behavior, and is not a plain value.
 
 ```ts
@@ -191,8 +200,11 @@ type RequestState =
   | { status: "success"; data: User }
   | { status: "error"; error: string };
 
-function render(state: RequestState) {
+function render(state: RequestState): string | null {
   switch (state.status) {
+    case "idle":
+    case "loading":
+      return null;
     case "success":
       return state.data.name; // data is known to exist here
     case "error":

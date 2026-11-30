@@ -10,7 +10,7 @@ These standards govern frontend code across all three production stacks:
 - **Stack B**: React + Vite + TanStack Router + TypeScript
 - **Stack C**: React Native + Expo + TypeScript + TanStack Query (mobile)
 
-Shared tooling covered here: Tailwind on a custom shadcn/ui registry, Zustand/Jotai (client state), TanStack Query plus Next.js Server Actions and fetch caching (server state), Vitest + React Testing Library, and ESLint + Prettier.
+Shared tooling covered here: Tailwind on a custom shadcn/ui registry, Zustand/Jotai (client state), TanStack Query plus Next.js Server Actions and fetch caching (server state), Vitest + React Testing Library (Stacks A and B), Jest (`jest-expo`) + React Native Testing Library (Stack C), and ESLint + Prettier.
 
 Out of scope: backend services, infrastructure, CI pipeline internals, design-token authoring, and any repository that is not a frontend application.
 
@@ -39,9 +39,9 @@ Then read by area:
 | Forms (shared)         | [`code/forms.md`](./code/forms.md)                                 | Library selection, Zod schema rule, registry `<Field />` family, error contract |
 | Forms: React Hook Form | [`code/forms-react-hook-form.md`](./code/forms-react-hook-form.md) | RHF wiring: `<Controller />`, field spread, `useFieldArray`, server errors      |
 | Forms: TanStack Form   | [`code/forms-tanstack-form.md`](./code/forms-tanstack-form.md)     | TanStack Form wiring: `form.Field` render prop, `field.state`, array mode       |
-| Testing                | [`testing.md`](./testing.md)                                       | What to test, Vitest, Playwright, Storybook, coverage, flaky policy             |
+| Testing                | [`testing.md`](./testing.md)                                       | Critical flows, behavior-first tests, agent harness, runners, E2E, flaky policy |
 | Performance            | [`performance.md`](./performance.md)                               | Budgets, images, fonts, dynamic imports, memoization, CI gates                  |
-| Accessibility          | [`accessibility.md`](./accessibility.md)                           | WCAG 2.1 AA, semantic HTML, keyboard, focus, contrast, labels                   |
+| Accessibility          | [`accessibility.md`](./accessibility.md)                           | WCAG 2.2 AA, semantic HTML, keyboard, focus, contrast, labels                   |
 | Security               | [`security.md`](./security.md)                                     | Input validation, tokens, authorization, env prefixes, dependencies             |
 | Tooling (editor)       | [`tooling/editor.md`](./tooling/editor.md)                         | Required extensions, `.vscode/settings.json`, `.editorconfig`                   |
 | Tooling (lint/format)  | [`tooling/lint-format.md`](./tooling/lint-format.md)               | ESLint/Prettier config, pre-commit hooks, CI checks                             |

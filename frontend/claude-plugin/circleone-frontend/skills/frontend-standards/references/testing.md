@@ -1,10 +1,35 @@
 # Testing
 
-Applies to both stacks. Read [`conventions.md`](./conventions.md) first.
+Applies to all three stacks. Read [`conventions.md`](./conventions.md) first. The runner and libraries differ per stack: see [Runner and libraries](#runner-and-libraries) and [Stack notes](#stack-notes).
 
-The goal is confidence per test, not coverage for its own sake. A test earns its place by catching a real regression in something that matters; a test of trivial code is maintenance cost with no payoff. Most of the app does not need tests. The parts that do, need good ones.
+Tests have two jobs:
+- They protect the critical parts of the app from regressions.
+- They are the safety harness for everyone who changes the code, including AI agents. After a change, running the tests says reliably whether something broke.
+
+A test earns its place by failing when a behavior that matters breaks. Coverage percentage is not a goal: a high number built from shallow tests protects less than a lower number built from tests that catch real regressions. Most of the app does not need tests. The parts that do, need good ones.
+
+## Critical flows
+
+A critical flow is a user flow whose breakage would block users, lose or corrupt their data, cost money, expose data, or break a legal obligation.
+
+- Every project MUST keep the list of its critical flows in `e2e/critical-flows.md`.
+- A flow MUST be on the list if it does any of the following:
+  - signs the user in or out, or keeps the session valid (refresh, expiry, protected routes);
+  - is the primary task or revenue path of the app;
+  - moves money, or creates, changes, or deletes user data irreversibly;
+  - is gated by a permission or role;
+  - records consent or another legal obligation (terms, privacy, data export or deletion);
+  - would be treated as a production incident if it broke.
+- The list SHOULD stay small (roughly 5–10 flows). If everything is critical, nothing is.
+- Each critical flow MUST have:
+  - one end-to-end happy-path test (see [End-to-end](#end-to-end));
+  - integration tests for its failure paths: invalid input, server errors (4xx and 5xx), empty results, and permission denied (and offline on Stack C).
+- A PR that changes a critical flow MUST update that flow's tests in the same PR.
+- A PR that adds a critical flow MUST add it to the list.
 
 ## What MUST be tested
+
+Beyond the critical flows:
 
 - Exported utilities and pure functions that contain branching, parsing, or arithmetic.
 - Hooks that contain logic: state transitions, derived data, debouncing, edge cases.
@@ -12,12 +37,13 @@ The goal is confidence per test, not coverage for its own sake. A test earns its
 - Form validation behavior: invalid input produces the right error in the right place.
 - Components with conditional logic, including the required loading, empty, and error states from [`code/components.md`](./code/components.md).
 - Anything that touches money, authentication, permissions, or irreversible data changes.
+- Every bug fix: a regression test that fails without the fix.
 
 ## What MUST NOT be tested
 
 - Third-party internals. Do not test that TanStack Query caches or that Zod validates an email.
 - Trivial renders. A "renders without crashing" test proves nothing.
-- Styling: class names, Tailwind output, cva variant strings. Visual concerns belong in Storybook.
+- Styling: class names, Tailwind output, cva variant strings. Visual concerns belong in Storybook or a device review.
 - Static content, type-only modules, generated code, barrel files.
 - Registry primitives from inside feature code. The registry has its own stories and tests.
 
@@ -39,14 +65,91 @@ it("shows the empty state when the user has no orders", () => {
 });
 ```
 
+## Writing tests from expected behavior
+
+A test derived from the current implementation confirms whatever the code does today, including its bugs. This is the most common failure of AI-written tests: they pass, and they would still pass if the behavior were wrong.
+
+- Expected values MUST come from the requirement: the ticket, the design, the domain rule, or the API contract. MUST NOT derive them by running the code and copying its output into the assertion.
+- A new test MUST be seen failing for the right reason before it is trusted. Write it before the fix or feature, or break the behavior temporarily and confirm the test fails.
+- A bug-fix PR MUST include a test that fails on the code before the fix and passes after it.
+- Assertions MUST check observable behavior: rendered output, returned values, requests sent, navigation. MUST NOT assert on implementation details such as internal state, private functions, or call counts on internals.
+- A test's expected value MUST NOT be changed unless the requirement changed. When it changes, the PR description MUST name the requirement change.
+- MUST NOT delete, skip, or loosen a failing test to get CI green. Flaky tests follow [Flaky tests](#flaky-tests).
+
+```ts
+// ❌ Expected object copied from the current output: still passes if the discount rule is wrong
+it("applies the discount", () => {
+  expect(applyDiscount(cartWith({ subtotal: 95 }))).toEqual({ total: 85.5, discount: 9.5 });
+});
+```
+
+```ts
+// ✅ Expected value comes from the rule "orders over 50 get 10% off the subtotal"
+it("takes 10% off the subtotal when it is over 50", () => {
+  expect(applyDiscount(cartWith({ subtotal: 95 })).total).toBe(95 * 0.9);
+});
+
+it("charges the full subtotal at exactly 50", () => {
+  expect(applyDiscount(cartWith({ subtotal: 50 })).total).toBe(50);
+});
+```
+
+### Reviewing AI-written tests
+
+- AI-written or AI-modified tests MUST get the same line-by-line human review as production code. A green run is not evidence that a test is correct.
+- For each AI-written test, the reviewer MUST confirm all of the following:
+  - the test name states a behavior from the requirement;
+  - each expected value traces to that requirement, not to the current code;
+  - the test would fail if that behavior broke;
+  - it does not mock the unit under test or assert on internals.
+- A PR that adds AI-written tests SHOULD say so in its description.
+
+## Tests as the agent harness
+
+Developers and AI agents rely on the suite to tell them, quickly and reliably, whether a change broke something. A suite that is slow, flaky, or hard to run gets skipped, and then it protects nothing.
+
+- The whole unit and integration suite MUST run with one command (the `test` script in `package.json`). It MUST work from a fresh clone after install, with no running servers, network access, or secrets.
+- That command MUST be named in the repository's README and agent instructions (`AGENTS.md` / `CLAUDE.md`).
+- A single test file MUST be runnable on its own by path, so an agent can re-run only what it touched.
+- The command MUST exit non-zero on any failure, and MUST NOT start an interactive or watch mode when run in CI or by an agent.
+- The unit and integration suite SHOULD finish within 2 minutes on a developer machine.
+- A single test SHOULD finish within 1 second. A slower test is a candidate to speed up or to move to end-to-end.
+- End-to-end tests are not part of the one command. They have their own script.
+- Tests MUST be deterministic:
+  - No real network. An unhandled request MUST fail the test (configure MSW to error on unhandled requests).
+  - Time, timezone, locale, and randomness MUST be fixed in the test setup.
+  - MUST NOT wait with fixed sleeps. Wait for the condition instead (`findBy*`, `waitFor`, auto-waiting assertions).
+  - Every test MUST pass in isolation and in any order, with no shared mutable state.
+- Failure messages MUST say what broke. Use specific matchers (`toHaveTextContent`, `toEqual` on the expected value, `toHaveBeenCalledWith`) rather than `toBe(true)` on a computed boolean.
+
+```ts
+// ❌ Failure message says only "expected false to be true"
+expect(screen.queryByText(/saved/i) !== null).toBe(true);
+```
+
+```ts
+// ✅ Failure message shows what was expected and what rendered
+expect(await screen.findByRole("status")).toHaveTextContent(/saved/i);
+```
+
 ## Runner and libraries
 
-- Vitest is the only unit/integration runner. MUST NOT introduce Jest or any other runner.
-- Components MUST be tested with React Testing Library. MUST NOT use shallow rendering or snapshot tests as the primary assertion.
+- Components MUST be tested with Testing Library: React Testing Library on Stacks A and B, React Native Testing Library on Stack C.
+- MUST NOT use shallow rendering or snapshot tests as the primary assertion.
 - MUST query by accessible role, label, or text first (`getByRole`, `getByLabelText`). `data-testid` is a last resort for elements with no accessible handle, and its use SHOULD be justified in the test.
 - SHOULD use `userEvent` over `fireEvent` for interactions.
 
 Accessible queries double as an accessibility check: if `getByRole` can't find your button, neither can a screen reader (see [`accessibility.md`](./accessibility.md)).
+
+### Stacks A and B
+
+- Vitest is the only unit/integration runner. MUST NOT introduce Jest or any other runner.
+
+### Stack C
+
+- Jest with the `jest-expo` preset is the only unit/integration runner. MUST NOT introduce Vitest. This is Expo's supported setup; Vitest has no official React Native support.
+- Jest and `jest-expo` MUST be installed at the versions the Expo SDK expects (`npx expo install jest-expo jest`).
+- From React Native Testing Library 14 (Expo SDK 58), `render`, `renderHook`, `fireEvent`, and `act` are async and MUST be awaited.
 
 ## File location and naming
 
@@ -75,10 +178,9 @@ describe("price tests", () => {
 Mock at boundaries. Everything inside the boundary runs for real.
 
 - Network MUST be mocked with [MSW](https://mswjs.io/) request handlers. Unit and integration tests MUST NOT hit a real network.
-- Time and randomness MUST be controlled (`vi.useFakeTimers`, seeded values) when behavior depends on them, and restored in `afterEach`.
+- Time MUST be controlled with fake timers (`vi.useFakeTimers` / `jest.useFakeTimers`) when behavior depends on it, and restored in `afterEach`.
 - MUST NOT mock internals of the unit under test, and MUST NOT assert on internal calls that have no observable effect.
 - MUST NOT mock registry components or the unit's own child components, except heavy irrelevant ones (charts, maps, editors) — justify inline when you do.
-- Every test MUST pass in isolation and in any order. No shared mutable state between tests.
 
 ```ts
 // ✅ Boundary mock: MSW handler
@@ -95,9 +197,9 @@ expect(fetchOrders).toHaveBeenCalledTimes(1);
 
 ## Coverage
 
-- Each project MUST set coverage thresholds in CI (Vitest `coverage.thresholds`). The threshold is a floor that blocks merge, chosen per project — not a company-wide number.
-- Thresholds SHOULD be scoped to the directories that hold logic (utilities, hooks, schemas), not the whole `src/` tree.
-- MUST NOT write trivial tests to satisfy a threshold. If a threshold forces valueless tests, lower the threshold via the exception process instead.
+- Coverage percentage MUST NOT be a merge gate. A project MUST NOT configure a coverage threshold that fails CI.
+- Coverage reports MAY be generated to find untested critical code. Read them per file, not as one number.
+- MUST NOT write tests to raise a coverage number.
 
 ## Flaky tests
 
@@ -105,18 +207,25 @@ expect(fetchOrders).toHaveBeenCalledTimes(1);
 - A quarantined test MUST be fixed or deleted within 14 days. After that, delete it — a permanently skipped test is dead code.
 - MUST NOT mask flakiness with blanket CI retries. Playwright's per-test `retries` MAY be used, but a test that needs retries to pass is flaky and falls under this policy.
 
-## Playwright (end-to-end)
+## End-to-end
 
-- Playwright is only for critical user journeys: sign-in, the primary revenue/task path, and flows whose breakage is a production incident. Each journey gets exactly one happy-path spec; edge cases belong in Vitest.
-- The journey list per app MUST be small (roughly 5–10 specs) and MUST be agreed in review — E2E suites grow slow and flaky when treated as the default test layer.
+- End-to-end tests MUST cover the critical flows, with one happy-path spec per flow on the list. Edge cases and failure paths belong in integration tests.
 - Selectors MUST target user-facing roles, labels, and text. MUST NOT use CSS/XPath selectors coupled to markup.
 - Each spec MUST create or seed its own data. Specs MUST NOT depend on execution order or on state left by another spec.
-- E2E specs live in `e2e/` at the repository root (they test the app, not a module — the co-location rule doesn't apply).
+- E2E specs live in `e2e/` at the repository root. They test the app, not a module, so the co-location rule doesn't apply.
 
-## Storybook
+### Stacks A and B
+
+- End-to-end tests MUST use Playwright.
+
+### Stack C
+
+- Until an end-to-end tool is chosen for Stack C, each critical flow MUST be covered by a screen-level integration test that drives the whole flow through the router (`expo-router/testing-library`), with the network mocked.
+
+## Storybook (Stacks A and B)
 
 - Shared UI components (registry components and reusable feature components) MUST have stories covering each meaningful variant and the required loading, empty, and error states.
-- Stories are the visual spec — styling and variant appearance are reviewed there, not asserted in Vitest.
+- Stories are the visual spec — styling and variant appearance are reviewed there, not asserted in unit tests.
 - Interaction behavior MAY be tested in stories with `play` functions when it keeps the story self-documenting; logic-heavy behavior still belongs in Vitest.
 - One-off page compositions SHOULD NOT have stories.
 
@@ -124,14 +233,20 @@ expect(fetchOrders).toHaveBeenCalledTimes(1);
 
 ### Stack A
 
-- Async Server Components and Server Actions don't render meaningfully under RTL. Extract their logic (validation, mapping, authorization checks) into pure functions and unit test those; the wiring is covered by the E2E journeys.
+- Async Server Components and Server Actions don't render meaningfully under RTL. Extract their logic (validation, mapping, authorization checks) into pure functions and unit test those; the wiring is covered by the end-to-end specs.
 
 ### Stack B
 
 - Route loaders are plain functions — test them directly with mocked boundaries. MUST NOT spin up the router to test loader logic.
 
+### Stack C
+
+- Files in `src/app` MUST NOT have co-located tests: Expo Router treats every file there as a route. Test the feature screen instead.
+- Navigation and route guards MUST be tested with `expo-router/testing-library`.
+- Network mocks MUST use MSW's Node integration inside Jest.
+
 ## CI gates
 
-- The Vitest suite MUST pass with coverage thresholds met on every PR.
-- Playwright journeys MUST pass before deploy to production; they SHOULD run on every PR if runtime allows.
-- A PR that changes behavior in a MUST-be-tested area without touching tests SHOULD be questioned in review.
+- The unit and integration suite MUST pass on every PR, run with the same one command.
+- End-to-end tests for the critical flows MUST pass before deploy to production. They SHOULD run on every PR if runtime allows.
+- A PR that changes behavior in a MUST-be-tested area or a critical flow without touching tests SHOULD be questioned in review.

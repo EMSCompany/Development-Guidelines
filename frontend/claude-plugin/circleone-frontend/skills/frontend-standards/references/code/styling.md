@@ -1,6 +1,6 @@
 # Styling
 
-Applies to Stacks A and B, which both use Tailwind v4 on the shadcn/ui registry. Read [`../conventions.md`](../conventions.md) first. Stack C is bound only where a `### Stack C` subheading appears; elsewhere the styling intent carries over but these utilities do not. Class-sort config lives in [`../tooling/lint-format.md`](../tooling/lint-format.md).
+Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui registry. Stack C uses NativeWind on Tailwind 3 with the native registry. Its differences are under `### Stack C` subheadings, and the Tailwind v4-only syntax in this file (`@import "tailwindcss"`, `@theme`, `@custom-variant`) does not apply to it. Read [`../conventions.md`](../conventions.md) first. Class-sort config lives in [`../tooling/lint-format.md`](../tooling/lint-format.md).
 
 ## Tailwind only
 
@@ -18,6 +18,35 @@ Applies to Stacks A and B, which both use Tailwind v4 on the shadcn/ui registry.
 ```tsx
 // ❌ Static styling that should be utilities
 <div style={{ padding: 16, background: "#f4f4f5" }} />
+```
+
+### Stack C
+
+- Styling MUST use NativeWind `className`. MUST NOT use `StyleSheet.create` for static styling.
+- `style` MAY carry computed or Reanimated values only.
+- NativeWind MUST be on its latest stable release (4.x on Tailwind 3.4 today). MUST NOT use prereleases.
+- Every rule in this file applies unless it is DOM- or Tailwind v4-specific: class order, registry first, `cva`, arbitrary values, `!important`, spacing ownership, `cn`, and team consistency.
+- MUST NOT use a utility or variant that NativeWind does not support on native. Check its docs before relying on `!`, `size-*`, or `data-*` variants.
+- `cn` MUST use the tailwind-merge major that matches the Tailwind major: v2.6 for Tailwind 3, v3 for Tailwind 4. A mismatched major resolves conflicts silently wrong.
+- Custom theme scales (font sizes, radii) MUST be registered with `extendTailwindMerge`, so `cn` resolves them as conflicts.
+- Tokens MUST be defined once as CSS variables in `global.css` (`:root` for light, `.dark:root` for dark) and mapped once in `tailwind.config.js` `theme.extend`.
+- Colors needed in JS (icon colors, gradients, native props) MUST come from the generated theme object for the current color scheme. MUST NOT use hex literals.
+- Press feedback MUST use the `active:` / `group-active:` variants. MUST NOT use `pressed` render props for styling.
+- Responsive breakpoints apply only to tablet layouts.
+
+```tsx
+// ✅ Utilities, a token-backed color, and press feedback through a variant
+<Pressable className="h-11 flex-row items-center gap-2 rounded-r8 bg-surface-primary px-4 active:opacity-80">
+  <PlusIcon size={20} color={theme.iconNeutralPrimary} />
+  <Text className="text-f6 text-text-primary">Add test</Text>
+</Pressable>
+```
+
+```tsx
+// ❌ Static StyleSheet, a hex color, and a pressed render prop
+<Pressable style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]}>
+  <PlusIcon size={20} color="#1F2937" />
+</Pressable>
 ```
 
 ## Class order

@@ -165,7 +165,9 @@ function useFilterPanelContext() {
 ### Stack C (React Native)
 
 - The composition rules above hold: parts, naming, one file, context, and the `cloneElement` ban. The web styling hooks do not.
-- A part MUST still let the caller override its styling last. The prop that carries it is whatever Stack C's styling standard defines, and that standard is not written yet — [`styling.md`](./styling.md) binds Stacks A and B only. Treat it as a gap and open an issue rather than inventing a per-component convention (see [`../conventions.md`](../conventions.md)).
+- A part MUST accept `className` and merge it last with `cn()`, and MUST forward `style`, so the caller can override its styling (see [`styling.md`](./styling.md), Stack C).
+- `ui/` primitives MUST come from `@rn-primitives` first, then the React Native Reusables CLI, and only then be hand-rolled.
+- Each primitive is one file with two layers: a module-private headless layer (state, accessibility, `@rn-primitives` wiring) and a `cva` skin that the file exports.
 - `data-slot` does not transfer: RN has no DOM attributes and no attribute selectors, so one part cannot be styled by another part's presence.
 - Presence-dependent layout MUST come from state the root already owns, or from a part registering itself through the root's context. MUST NOT inspect or clone `children` to detect which parts were passed.
 
@@ -239,20 +241,19 @@ export function List<T>({ items, renderItem }: ListProps<T>) {
 
 ## Memoization
 
-Default: do not memoize. The full rule and thresholds live in [`../performance.md`](../performance.md).
+React Compiler memoizes for you. The rule lives in [`../performance.md`](../performance.md) (Memoization and React Compiler).
 
-- `memo`, `useMemo`, and `useCallback` are allowed only with a measured performance reason or a referential-stability contract (a value passed to an effect dependency list or a context provider).
-- MUST NOT add memoization "to be safe."
+- New code MUST NOT add `memo`, `useMemo`, or `useCallback` for performance, including around context values.
 
 ```tsx
-// ✅ Stable identity required: value feeds a context provider
-const value = useMemo(() => ({ user, signOut }), [user, signOut]);
-return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+// ✅ React 19 context provider; the compiler keeps the value stable
+return <AuthContext value={{ user, signOut }}>{children}</AuthContext>;
 ```
 
 ```tsx
-// ❌ Wrapping a cheap value with no consumer that needs stable identity
-const label = useMemo(() => `${user.first} ${user.last}`, [user]);
+// ❌ Manual memoization the compiler already does
+const value = useMemo(() => ({ user, signOut }), [user, signOut]);
+return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 ```
 
 ## Lists, keys, stable identity

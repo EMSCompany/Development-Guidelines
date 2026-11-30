@@ -1,6 +1,6 @@
 # Security
 
-Applies to both stacks. Read [`conventions.md`](./conventions.md) first. Security is a precedence floor: a rule here overrides any rule elsewhere that would weaken it.
+Applies to all three stacks. Rules that only make sense in a browser (CSP, `dangerouslySetInnerHTML`, `target="_blank"`) bind Stacks A and B. Read [`conventions.md`](./conventions.md) first. Security is a precedence floor: a rule here overrides any rule elsewhere that would weaken it.
 
 ## Trust boundaries and input validation
 
@@ -60,6 +60,33 @@ res.cookies.set("session", token, {
 localStorage.setItem("token", token);
 ```
 
+### Stack C
+
+A native app has no `httpOnly` cookie jar. The platform keystore (iOS Keychain, Android Keystore) plays that role, so the cookie rule above is replaced by these:
+
+- Auth tokens MUST be stored only in `expo-secure-store`, through one module, and sent as an `Authorization` header.
+- MUST NOT store tokens in AsyncStorage, MMKV, persisted client state, `EXPO_PUBLIC_*` variables, or logs.
+- Native auth SHOULD NOT depend on cookies.
+- Sign-out MUST invalidate the session server-side and MUST delete the SecureStore entries.
+- Keychain entries survive an app uninstall on iOS. The app MUST clear stale tokens on the first launch after a fresh install.
+- Non-secret persisted values (flags, preferences) MUST go through one typed storage module with namespaced keys. MUST NOT read or write AsyncStorage directly from features.
+
+```ts
+// ✅ One module owns the tokens; only it touches SecureStore
+// domains/auth/session.ts
+import * as SecureStore from "expo-secure-store";
+
+export async function saveSession(session: Session) {
+  await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, session.accessToken);
+  await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refreshToken);
+}
+```
+
+```ts
+// ❌ Unencrypted storage, readable from a device backup
+await AsyncStorage.setItem("token", session.accessToken);
+```
+
 ## Authorization
 
 - Authorization MUST be enforced server-side on every protected action and data fetch. A client-side check is UX only and MUST NOT be the only gate.
@@ -85,7 +112,7 @@ export async function deleteOrder(id: string) {
 
 ## Environment variables and secrets
 
-- Only non-sensitive, public values MAY carry the `NEXT_PUBLIC_` (Stack A) or `VITE_` (Stack B) prefix. Anything prefixed is shipped in the client bundle and is public forever.
+- Only non-sensitive, public values MAY carry the `NEXT_PUBLIC_` (Stack A), `VITE_` (Stack B), or `EXPO_PUBLIC_` (Stack C) prefix. Anything prefixed is shipped in the client bundle or app binary and is public forever.
 - A secret (API key, database URL, signing key, private token) MUST NOT carry a public prefix and MUST NOT be read in client code.
 - Secrets MUST NOT be committed. `.env*` files holding real values MUST be gitignored; a committed `.env.example` lists the keys with empty values.
 

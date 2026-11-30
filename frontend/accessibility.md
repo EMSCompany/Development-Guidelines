@@ -4,7 +4,9 @@ Applies to both stacks. Read [`conventions.md`](./conventions.md) first. Accessi
 
 ## Target and enforcement
 
-- WCAG 2.1 AA MUST be met for all user-facing UI. AAA is a MAY.
+- WCAG 2.2 AA MUST be met for all user-facing UI. AAA is a MAY.
+
+Conformance to WCAG 2.2 AA also satisfies 2.1 AA. The criteria added in 2.2 have their own section below.
 - `eslint-plugin-jsx-a11y` MUST pass with zero warnings. A rule MUST NOT be disabled inline without an accepted exception comment (see [`conventions.md`](./conventions.md)).
 - Automated checks catch a minority of issues. The manual checklist at the end of this file MUST pass before a PR is opened.
 
@@ -151,6 +153,25 @@ Applies to both stacks. Read [`conventions.md`](./conventions.md) first. Accessi
 ```tsx
 // ✅ Animation only when motion is allowed
 <div className="motion-safe:animate-in motion-safe:fade-in" />
+```
+
+## WCAG 2.2 criteria
+
+- A focused element MUST NOT be entirely hidden by author-created content such as sticky headers, footers, or toasts (2.4.11).
+- Any action that uses dragging MUST also work with a single pointer and no dragging, for example buttons to reorder (2.5.7).
+- Pointer targets MUST be at least 24×24 CSS px, or be spaced so that a 24 px circle centered on each target doesn't overlap another target (2.5.8).
+- Help mechanisms repeated across pages (contact details, chat, help link) MUST appear in the same relative order on each page (3.2.6).
+- Information the user already entered in the same process MUST be auto-populated or available to select, not typed again (3.3.7).
+- Authentication MUST NOT require a cognitive function test, such as recalling a password or solving a puzzle, unless an alternative exists. Password and code fields MUST allow paste and password-manager autofill (3.3.8).
+
+```tsx
+// ✅ Password managers and paste work
+<Input type="password" autoComplete="current-password" />
+```
+
+```tsx
+// ❌ Blocking paste forces the user to retype a password from memory
+<Input type="password" onPaste={(e) => e.preventDefault()} />
 ```
 
 ## Build UIs that don't suck

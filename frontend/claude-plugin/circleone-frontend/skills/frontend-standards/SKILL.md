@@ -20,10 +20,13 @@ Links inside the files pointing to `tooling/` are intentionally not bundled — 
    - **Stack A** — `package.json` depends on `next` (Next.js 16, App Router).
    - **Stack B** — `package.json` depends on `vite` and `@tanstack/react-router`.
    - **Stack C** — `package.json` depends on `expo` and `react-native`.
-   - Rules apply to every stack unless a file has explicit `### Stack A` / `### Stack B` / `### Stack C` subheadings; then apply only the matching one. Web-only tooling rules (Tailwind, shadcn/ui registry, semantic HTML) do not bind Stack C; their intent (accessibility, consistent styling) still does.
+   - Rules apply to every stack unless a file has explicit `### Stack A` / `### Stack B` / `### Stack C` subheadings; then apply only the matching one.
+   - Tailwind and the component registry apply to Stack C through NativeWind and the native registry; see the `### Stack C` subheadings in `rules/code/styling.md` and `rules/code/components.md`.
+   - Browser-DOM-only rules (semantic HTML, CSS files, DOM attributes) do not bind Stack C. Their intent (accessibility, consistent styling) still does.
 2. **Read `rules/conventions.md` first** (once per session). It defines the rule keywords, precedence order, exception process, and definition of done. Everything else depends on it.
 3. **Read the topic files relevant to the change** (see routing table below) *before* writing code, not after.
 4. **Apply the rules while writing.** Don't write code first and patch it to comply afterwards — architecture and form-wiring rules shape the code from the start.
+5. **Run the project's test command before presenting the change** (the `test` script; see `rules/testing.md`). If a test fails, fix the code. Change a test's expected value only when the requirement changed, and say which requirement.
 
 ## How to read the rules
 
@@ -58,15 +61,16 @@ Read every file whose area the change touches. Most changes touch several (a new
 | Components, compound vs unitary structure, props, conditional rendering, loading/empty/error states | `rules/code/components.md` |
 | Styling, Tailwind classes, cva variants, theme tokens, dark mode | `rules/code/styling.md` |
 | Names of files, components, hooks, booleans, handlers, types | `rules/code/naming.md` |
+| Where state lives, TanStack Query (keys, queries, mutations), Zustand, Jotai, Context, shared types | `rules/code/state-and-data.md` |
 | Any form — always start here | `rules/code/forms.md` |
 | Forms wired with React Hook Form | `rules/code/forms-react-hook-form.md` |
 | Forms wired with TanStack Form | `rules/code/forms-tanstack-form.md` |
 | Anything user-facing (markup, focus, contrast, ARIA, motion) | `rules/accessibility.md` |
 | Images, fonts, imports, memoization, bundles, third-party scripts | `rules/performance.md` |
 | Untrusted input, auth, tokens, env vars, uploads, dependencies | `rules/security.md` |
-| Tests — what deserves one, Vitest/RTL, mocks, Playwright, Storybook, flaky policy | `rules/testing.md` |
+| Tests — critical flows, writing tests from expected behavior, the one-command harness, runners per stack, mocks, end-to-end, flaky policy | `rules/testing.md` |
 
-Topics not yet covered by a rule file (currently state-and-data specifics beyond what architecture files cover): follow the patterns visible in the repository and general best practice, and tell the user the standards don't cover it yet. Editor and lint/format setup is deliberately excluded — CI enforces it.
+Topics not covered by a rule file: follow the patterns visible in the repository and general best practice, and tell the user the standards don't cover it. Editor and lint/format setup is deliberately excluded — CI enforces it.
 
 ## Definition of done
 
@@ -75,6 +79,8 @@ Before presenting code as finished, verify:
 - Complies with every MUST / MUST NOT in the files relevant to the change.
 - Every SHOULD deviation carries an inline `SHOULD-EXCEPTION` justification.
 - Lint, format, and type check pass with zero warnings and no new `@ts-expect-error` without a linked issue.
+- The tests required by `rules/testing.md` exist, are written from the expected behavior, and pass with the project's test command.
+- A change to a critical flow updates that flow's tests.
 - User-facing changes implement the required loading, empty, and error states from `rules/code/components.md`.
 
 When reviewing code rather than writing it, cite the specific file and rule for each violation you flag.

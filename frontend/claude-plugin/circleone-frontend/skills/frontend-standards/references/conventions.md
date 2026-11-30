@@ -20,6 +20,8 @@ A line with no keyword is context or explanation, not a rule. Only keyworded lin
 
 Every rule is a single statement. Where a wrong version looks similar to a right version, the rule is followed by a `✅` / `❌` example. Where the rule is unambiguous in words, there is no example. Absence of an example does not weaken the rule.
 
+Examples are illustrative fragments. They may leave out imports, types, and surrounding code, and they are not meant to compile on their own. They still use real APIs the standard way and follow every rule in these standards.
+
 ## When stacks differ
 
 Three production stacks exist:
@@ -28,7 +30,7 @@ Three production stacks exist:
 - **Stack B**: React + Vite + TanStack Router + TypeScript
 - **Stack C**: React Native + Expo + TypeScript + TanStack Query (mobile)
 
-Rules apply to every stack unless a file states otherwise under an explicit stack subheading. When a file has `### Stack A` / `### Stack B` / `### Stack C` subheadings for a topic, apply only the one matching the repository you are in. Web-only tooling (Tailwind, shadcn/ui registry) is governed identically across Stacks A and B unless stated and does not apply to Stack C. Cross-platform tooling (TypeScript, Zod, Zustand, Jotai, TanStack Query, ESLint, Prettier, testing) is governed identically across all three stacks unless stated. Rules that only make sense in a browser DOM (semantic HTML, CSS) do not bind Stack C; their intent (accessibility, consistent styling) still does.
+Rules apply to every stack unless a file states otherwise under an explicit stack subheading. When a file has `### Stack A` / `### Stack B` / `### Stack C` subheadings for a topic, apply only the one matching the repository you are in. Tailwind and the component registry apply to all three stacks: on Stack C through NativeWind and the native registry, with the differences under `### Stack C` subheadings in [`code/styling.md`](./code/styling.md) and [`code/components.md`](./code/components.md). Cross-platform tooling (TypeScript, Zod, Zustand, Jotai, TanStack Query, ESLint, Prettier, testing) is governed identically across all three stacks unless stated. Rules that only make sense in a browser DOM (semantic HTML, CSS files, DOM attributes) do not bind Stack C; their intent (accessibility, consistent styling) still does.
 
 ## Precedence when rules conflict
 

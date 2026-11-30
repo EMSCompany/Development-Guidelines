@@ -1,35 +1,66 @@
 # Lint and format
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. This file is the enforcement backstop the other standards point at. Where another file states a rule, lint enforces it; this file says where that enforcement lives and what blocks merge. The editor setup that mirrors these checks in-loop is in [`editor.md`](./editor.md).
+Applies to all three stacks. Read [`../conventions.md`](../conventions.md) first. This file is the enforcement backstop the other standards point at. Where another file states a rule, lint enforces it; this file says where that enforcement lives and what blocks merge. The editor setup that mirrors these checks in-loop is in [`editor.md`](./editor.md).
 
-## Shared ESLint config
+## ESLint baseline
 
-- Both stacks MUST extend one shared flat config. The source of truth is a single `eslint.config.ts` at the `Development-Guidelines` root. A repository MUST import and extend it. A repository MUST NOT fork or re-declare the rule set.
-- A repo's own `eslint.config.ts` MAY add rules for stack-specific concerns. It MUST NOT relax or delete a rule from the shared config to make local code pass; that is an exception and goes through the process in [`../conventions.md`](../conventions.md).
-- The shared config MUST bundle: TypeScript (`typescript-eslint`), React, React Hooks, `jsx-a11y`, and import-order rules. Stack additions are below.
+The team's lint rules are one baseline that every repository reproduces in its own `eslint.config.ts`. The baseline is defined by this section, not by a shared file or package.
+
+- Every repository MUST lint with ESLint 10 using a flat config in `eslint.config.ts`, built with `defineConfig` from `eslint/config`.
+- A repository with `eslint.config.ts` MUST declare `jiti` ≥ 2.2.0 as a devDependency.
+- The config MUST include the baseline:
+  - `typescript-eslint` with typed linting (`parserOptions.projectService: true`) and the `strictTypeChecked` preset;
+  - `eslint-plugin-react`;
+  - `eslint-plugin-react-hooks` ≥ 7 with its `recommended` preset, which includes the React Compiler rules;
+  - `eslint-plugin-jsx-a11y` (Stacks A and B);
+  - import-order rules.
+- MUST NOT add `eslint-plugin-react-compiler`. Its rules now ship in `eslint-plugin-react-hooks`.
+- `typescript-eslint` SHOULD be pinned to an exact version, because its strict presets can change in minor releases.
+- A baseline plugin that doesn't yet list ESLint 10 in its peer range (today `eslint-plugin-jsx-a11y`, `eslint-plugin-react`, `eslint-plugin-import`) MUST be installed with a package-manager peer override. The override MUST carry a comment linking the upstream issue.
+- CI MUST lint a committed fixture with one known accessibility violation, and MUST fail if ESLint doesn't report it. This proves the accessibility rules still run under the override.
+- A repository MAY add rules for stack-specific concerns.
+- A repository MUST NOT relax or delete a baseline rule to make local code pass; that is an exception and goes through the process in [`../conventions.md`](../conventions.md).
 
 ```ts
-// ✅ Repo eslint.config.ts extends the shared root config
-import shared from "../eslint.config.ts";
+// ✅ eslint.config.ts: the baseline plus the stack's additions (Stack A shown)
+import { defineConfig } from "eslint/config";
+import tseslint from "typescript-eslint";
+import react from "eslint-plugin-react";
+import reactHooks from "eslint-plugin-react-hooks";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import next from "@next/eslint-plugin-next";
 
-export default [...shared, next.configs["core-web-vitals"]];
+export default defineConfig([
+  tseslint.configs.strictTypeChecked,
+  { languageOptions: { parserOptions: { projectService: true } } },
+  react.configs.flat.recommended,
+  reactHooks.configs.flat.recommended,
+  jsxA11y.flatConfigs.recommended,
+  next.configs["core-web-vitals"],
+]);
 ```
 
 ```ts
-// ❌ Repo redefines the rule set and silently drops rules
-export default [
-  { rules: { "jsx-a11y/alt-text": "off", "no-restricted-syntax": "off" } },
-];
+// ❌ Baseline rules switched off to make local code pass
+export default defineConfig([
+  // ...baseline
+  { rules: { "jsx-a11y/alt-text": "off", "@typescript-eslint/no-explicit-any": "off" } },
+]);
 ```
 
 ### Stack A
 
-- The shared config MUST be extended with `@next/eslint-plugin-next` (`core-web-vitals`). The Next.js rules MUST NOT be disabled wholesale.
+- The config MUST add `@next/eslint-plugin-next` (`core-web-vitals`). The Next.js rules MUST NOT be disabled wholesale.
+- Lint MUST run through the ESLint CLI. `next lint` no longer exists in Next.js 16.
 
 ### Stack B
 
-- The shared config MUST be extended with the TanStack Router plugin rules. File-based route conventions are owned by [`../architecture/vite-react.md`](../architecture/vite-react.md); lint enforces them.
+- The config MUST add the TanStack Router plugin rules (`@tanstack/eslint-plugin-router`). File-based route conventions are owned by [`../architecture/vite-react.md`](../architecture/vite-react.md); lint enforces them.
+
+### Stack C
+
+- The config MUST build on `eslint-config-expo/flat`. It provides the React, React Hooks (with the React Compiler rules), and import rules, so those baseline entries come from it. The typed `typescript-eslint` baseline still applies.
+- `eslint-plugin-jsx-a11y` does not apply to React Native.
 
 ## What lint enforces
 
@@ -41,7 +72,7 @@ This file does not restate rules other files own. Lint is where they are mechani
 - Tailwind class sorting via Prettier below; config owned by [`../code/styling.md`](../code/styling.md)
 - React Hooks rules of hooks and exhaustive-deps (see [`../code/components.md`](../code/components.md))
 
-A rule in this list MUST NOT be weakened in a repo config. If a rule is wrong, change it in the shared config for everyone (see [`../conventions.md`](../conventions.md)), not locally.
+A rule in this list MUST NOT be weakened in a repo config. If a rule is wrong, change the baseline in this file for everyone (see [`../conventions.md`](../conventions.md)), not locally.
 
 ## Prettier
 

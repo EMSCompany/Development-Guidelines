@@ -45,6 +45,8 @@ The control determines how `field` connects. Two patterns only.
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
 
 - Non-text controls MUST bind `field.value` and `field.onChange` explicitly. MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST also bind `onBlur={field.onBlur}` on their focusable element (the `SelectTrigger` for a Select). `onTouched` validation starts on the first blur, so without it these controls are never validated before submit.
+- Non-text controls SHOULD bind `ref={field.ref}` on the focusable element, so focus moves to the first invalid field on submit.
 
 ### Checkbox group
 
@@ -63,4 +65,11 @@ The control determines how `field` connects. Two patterns only.
 ## Server errors
 
 - Server-side validation failures MUST be mapped back onto the offending fields with `setError`. A toast MAY accompany it but MUST NOT be the only signal.
+
+## React Native wiring
+
+### Stack C
+
+- MUST NOT spread `field` onto a `TextInput`. MUST bind `value={field.value}`, `onChangeText={field.onChange}`, and `onBlur={field.onBlur}`.
+- There is no `<form>` element on native. Submit MUST be `onPress={form.handleSubmit(onSubmit)}` on the submit button, and the last input's `onSubmitEditing` MUST call the same handler.
 

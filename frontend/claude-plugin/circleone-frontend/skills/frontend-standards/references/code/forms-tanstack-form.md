@@ -4,17 +4,18 @@ Library-specific wiring for new projects on TanStack Form. The library selection
 
 ## Setup
 
-- The form instance MUST be created with `useForm`, with the Zod schema passed to `validators`.
+- The form instance MUST be created with `useForm`, with `validationLogic: revalidateLogic(…)` and the Zod schema under `validators.onDynamic`.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
 - The schema is the same one used on the server (see [`forms.md`](./forms.md)).
 
 ```tsx
-import { useForm } from "@tanstack/react-form";
+import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { bugReportSchema } from "@/domains/bug-report/schema";
 
 const form = useForm({
   defaultValues: { title: "", description: "" },
-  validators: { onBlur: bugReportSchema },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: bugReportSchema },
   onSubmit: async ({ value }) => {
     await createBugReport(value);
   },
@@ -23,21 +24,25 @@ const form = useForm({
 
 ## Validation mode
 
-- The default validator MUST be `onBlur`, matching the touched-then-revalidate behavior the team standard expects.
-- `onChange` MAY be added for a field that needs live feedback. MUST NOT rely on `onSubmit` alone for a form users edit field by field.
+- Validation MUST use `revalidateLogic` with the schema under `validators.onDynamic`.
+- Before the first submit, fields SHOULD validate on blur (`mode: "blur"`). Stack C MAY keep the default `mode: "submit"`.
+- After the first submit, fields MUST re-validate on every change (`modeAfterSubmission: "change"`, the default), so a fixed error clears while the user types.
+- MUST NOT use a blur-only validator (`validators: { onBlur: schema }`). It leaves a stale error on screen while the user types the fix, and on Stack C tapping a button does not blur the focused input.
+- An `onChange` validator MAY be added to a single field that needs live feedback (a strength meter, an availability check).
 
 ```tsx
-// ✅ Validate on blur by default
-validators: {
-  onBlur: bugReportSchema;
-}
+// ✅ Blur until the first submit, then every change
+useForm({
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: bugReportSchema },
+});
 ```
 
 ```tsx
-// ❌ Submit-only validation: no feedback until the user gives up and hits submit
-validators: {
-  onSubmit: bugReportSchema;
-}
+// ❌ Blur-only: the error stays on screen while the user types the fix
+useForm({
+  validators: { onBlur: bugReportSchema },
+});
 ```
 
 ## Fields
@@ -260,4 +265,32 @@ onSubmit: async ({ value }) => {
 ```tsx
 // ❌ Toast only: the field stays visually valid, user cannot see what to fix
 if (!result.ok) toast.error(result.error);
+```
+
+## React Native wiring
+
+### Stack C
+
+- Text inputs MUST bind `value={field.state.value}`, `onChangeText={field.handleChange}`, and `onBlur={field.handleBlur}`.
+- There is no `<form>` element on native. Submit MUST call `form.handleSubmit()` from the submit button's `onPress` and from the last input's `onSubmitEditing`.
+
+```tsx
+// ✅ TextInput wiring and submit from the keyboard's return key
+<form.Field
+  name="email"
+  children={(field) => (
+    <Input
+      value={field.state.value}
+      onChangeText={field.handleChange}
+      onBlur={field.handleBlur}
+      returnKeyType="done"
+      onSubmitEditing={() => form.handleSubmit()}
+    />
+  )}
+/>
+```
+
+```tsx
+// ❌ Web event shape on native: TextInput has no e.target.value
+<Input onChange={(e) => field.handleChange(e.target.value)} />
 ```

@@ -79,11 +79,18 @@ The control determines how `field` connects. Two patterns only.
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
 
 - Non-text controls MUST bind `field.value` and `field.onChange` explicitly. MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST also bind `onBlur={field.onBlur}` on their focusable element (the `SelectTrigger` for a Select). `onTouched` validation starts on the first blur, so without it these controls are never validated before submit.
+- Non-text controls SHOULD bind `ref={field.ref}` on the focusable element, so focus moves to the first invalid field on submit.
 
 ```tsx
-// ✅ Select
+// ✅ Select: blur and ref on the trigger
 <Select name={field.name} value={field.value} onValueChange={field.onChange}>
-  <SelectTrigger id="language" aria-invalid={fieldState.invalid}>
+  <SelectTrigger
+    id={field.name}
+    ref={field.ref}
+    onBlur={field.onBlur}
+    aria-invalid={fieldState.invalid}
+  >
     <SelectValue placeholder="Select" />
   </SelectTrigger>
   <SelectContent>{/* items */}</SelectContent>
@@ -92,8 +99,10 @@ The control determines how `field` connects. Two patterns only.
 // ✅ Switch
 <Switch
   id={field.name}
+  ref={field.ref}
   checked={field.value}
   onCheckedChange={field.onChange}
+  onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
 />
 ```
@@ -118,6 +127,7 @@ The control determines how `field` connects. Two patterns only.
         : field.value.filter((v) => v !== task.id),
     )
   }
+  onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
 />
 ```
@@ -199,4 +209,33 @@ async function onSubmit(values: BugReportValues) {
 ```tsx
 // ❌ Toast only: the field stays visually valid, user cannot see what to fix
 if (!result.ok) toast.error(result.error);
+```
+
+## React Native wiring
+
+### Stack C
+
+- MUST NOT spread `field` onto a `TextInput`. MUST bind `value={field.value}`, `onChangeText={field.onChange}`, and `onBlur={field.onBlur}`.
+- There is no `<form>` element on native. Submit MUST be `onPress={form.handleSubmit(onSubmit)}` on the submit button, and the last input's `onSubmitEditing` MUST call the same handler.
+
+```tsx
+// ✅ TextInput wiring through Controller
+<Controller
+  name="email"
+  control={form.control}
+  render={({ field }) => (
+    <Input
+      value={field.value}
+      onChangeText={field.onChange}
+      onBlur={field.onBlur}
+      returnKeyType="done"
+      onSubmitEditing={form.handleSubmit(onSubmit)}
+    />
+  )}
+/>
+```
+
+```tsx
+// ❌ Web spread on native: onChange receives a native event, not the text
+<Input {...field} />
 ```
