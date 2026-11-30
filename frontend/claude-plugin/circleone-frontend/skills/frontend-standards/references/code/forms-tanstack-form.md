@@ -107,31 +107,44 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 
 ### Value controls (Select, Switch, RadioGroup)
 
-- These MUST bind `field.state.value` and pass `field.handleChange` directly to the control's change handler (no event unwrap).
+- These MUST bind `field.state.value` and pass only the new value to `field.handleChange` (see [`forms.md`](./forms.md#primitives)).
+- A single Select reports `null` when cleared. The handler MUST map `null` to the field's empty value (for example `""`), so the field keeps its declared type.
 
 ```tsx
-// ✅ Select
+// ✅ Select: items let the trigger show the label; blur on the trigger
+// priorities: { label: string; value: string }[]
 <Select
+  items={priorities}
   name={field.name}
   value={field.state.value}
-  onValueChange={field.handleChange}
+  onValueChange={(value) => field.handleChange(value ?? "")}
 >
   <SelectTrigger
     id={field.name}
+    onBlur={field.handleBlur}
     aria-invalid={isInvalid}
     aria-describedby={isInvalid ? errorId : undefined}
   >
-    <SelectValue placeholder="Select" />
+    <SelectValue placeholder="Select a priority" />
   </SelectTrigger>
-  <SelectContent>{/* items */}</SelectContent>
+  <SelectContent>
+    {priorities.map((item) => (
+      <SelectItem key={item.value} value={item.value}>
+        {item.label}
+      </SelectItem>
+    ))}
+  </SelectContent>
 </Select>
+```
 
-// ✅ Switch
+```tsx
+// ✅ Switch: only the checked value reaches field.handleChange
 <Switch
   id={field.name}
   name={field.name}
   checked={field.state.value}
-  onCheckedChange={field.handleChange}
+  onCheckedChange={(checked) => field.handleChange(checked)}
+  onBlur={field.handleBlur}
   aria-invalid={isInvalid}
   aria-describedby={isInvalid ? errorId : undefined}
 />

@@ -86,8 +86,62 @@ CSP binds Stacks A and B.
 
 ### Stack A
 
-- A third-party script MUST be added to the CSP allowlist. A script MUST NOT load from an origin that is not on the list.
-- The CSP MUST NOT include `unsafe-inline` or `unsafe-eval` for scripts without an accepted exception.
+Stack A uses the hash-based CSP that Next.js offers through Subresource Integrity: at build time, Next.js hashes the app's JavaScript files and adds an `integrity` attribute to their script tags. Nonces are not an option. Next.js applies a nonce only to dynamically rendered pages and states that "Partial Prerendering (PPR) is incompatible with nonce-based CSP", which conflicts with Cache Components (see [`architecture/nextjs.md`](./architecture/nextjs.md)).
+
+SRI is experimental in Next.js (`experimental.sri`) at the time of writing. The team adopted it knowingly.
+
+- `next.config.ts` MUST enable SRI with `experimental.sri.algorithm` set to `"sha256"`, `"sha384"`, or `"sha512"`.
+- The CSP MUST be a static `Content-Security-Policy` header returned by `headers()` in `next.config.ts` for every path (`source: "/(.*)"`).
+- The policy MUST keep the script-related directives of the Next.js "CSP configuration with SRI" policy in the snippet below (`script-src`, `object-src`, `base-uri`). Origins the app needs MAY be added to fetch directives, such as an API host in `connect-src`.
+- `style-src` MAY add `'unsafe-inline'`. Base UI positions overlays with inline `style` attributes, and React `style` props render as attributes, so a strict `style-src` breaks them. Strict CSP targets script execution; inline styles are a lower risk.
+- The production `script-src` MUST NOT include `'unsafe-inline'` or `'unsafe-eval'`. In development it MAY add `'unsafe-eval'`, which React uses for debugging information.
+- Stack A MUST NOT use a nonce-based CSP. A nonce requires dynamic rendering, so every page would lose its static shell under Cache Components.
+- An approved third-party script MUST load by URL from an origin listed in `script-src`. SRI hashes only the app's own build output, so this list is what admits an external script.
+- The approval issue MUST record every origin added to `script-src`.
+- A third-party script MUST NOT rely on inline or runtime-generated script. Without `'unsafe-inline'` the browser blocks inline script, and SRI "cannot handle dynamically generated scripts".
+
+```ts
+// next.config.ts: SRI on, CSP as a static header (Next.js "CSP configuration with SRI")
+import type { NextConfig } from "next";
+
+const isDev = process.env.NODE_ENV === "development";
+
+const cspHeader = `
+  default-src 'self';
+  script-src 'self'${isDev ? " 'unsafe-eval'" : ""};
+  style-src 'self' 'unsafe-inline';
+  img-src 'self' blob: data:;
+  font-src 'self';
+  object-src 'none';
+  base-uri 'self';
+  form-action 'self';
+  frame-ancestors 'none';
+  upgrade-insecure-requests;
+`;
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  experimental: {
+    sri: { algorithm: "sha256" },
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: cspHeader.replace(/\n/g, ""),
+          },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;
+```
 
 ### Stack B
 

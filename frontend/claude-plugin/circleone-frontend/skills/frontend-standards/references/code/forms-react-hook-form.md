@@ -98,13 +98,19 @@ The control determines how `field` connects. Two patterns only.
 
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
 
-- Non-text controls MUST bind `field.value` and `field.onChange` explicitly. MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST bind `field.value` and pass only the new value to `field.onChange`, as in `onValueChange={(value) => field.onChange(value)}` (see [`forms.md`](./forms.md#primitives)). MUST NOT spread `field` onto them; they do not take a native `onChange` event.
 - Non-text controls MUST also bind `onBlur={field.onBlur}` on their focusable element (the `SelectTrigger` for a Select). `onTouched` validation starts on the first blur, so without it these controls are never validated before submit.
 - Non-text controls SHOULD bind `ref={field.ref}` on the focusable element, so focus moves to the first invalid field on submit.
 
 ```tsx
-// ✅ Select: blur and ref on the trigger
-<Select name={field.name} value={field.value} onValueChange={field.onChange}>
+// ✅ Select: items let the trigger show the label; blur and ref on the trigger
+// priorities: { label: string; value: string }[]
+<Select
+  items={priorities}
+  name={field.name}
+  value={field.value}
+  onValueChange={(value) => field.onChange(value)}
+>
   <SelectTrigger
     id={field.name}
     ref={field.ref}
@@ -112,17 +118,25 @@ The control determines how `field` connects. Two patterns only.
     aria-invalid={fieldState.invalid}
     aria-describedby={fieldState.invalid ? errorId : undefined}
   >
-    <SelectValue placeholder="Select" />
+    <SelectValue placeholder="Select a priority" />
   </SelectTrigger>
-  <SelectContent>{/* items */}</SelectContent>
+  <SelectContent>
+    {priorities.map((item) => (
+      <SelectItem key={item.value} value={item.value}>
+        {item.label}
+      </SelectItem>
+    ))}
+  </SelectContent>
 </Select>
+```
 
-// ✅ Switch
+```tsx
+// ✅ Switch: only the checked value reaches field.onChange
 <Switch
   id={field.name}
   ref={field.ref}
   checked={field.value}
-  onCheckedChange={field.onChange}
+  onCheckedChange={(checked) => field.onChange(checked)}
   onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
   aria-describedby={fieldState.invalid ? errorId : undefined}

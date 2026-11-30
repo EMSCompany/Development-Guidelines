@@ -35,6 +35,12 @@ The view layer is organized by feature. The data layer is organized by domain. A
 - Use Server Actions for mutations (create, update, delete). MUST NOT use them for reads a Server Component or Route Handler can do.
 - MUST validate every input with Zod at the top of the action (see [`../security.md`](../security.md)).
 - MUST authorize inside the action. Never trust the client to gate it.
+- The authorization check MUST confirm that the caller owns the target resource or is permitted to act on it, not only that they are signed in. A valid session plus a well-formed id is not permission.
+- Authorization MUST NOT rely on Proxy (`proxy.ts`). A Proxy check is optimistic; the action is a separate entry point and checks on its own.
+- An action MUST reach data only through the data access layer: a module that starts with `import "server-only"`, such as `domains/order/dal.ts`.
+- An action MUST NOT query a database or backend API inline.
+- What an action returns MUST be a minimal result shaped for the UI. MUST NOT return a raw database record; return values are serialized to the client.
+- A self-hosted app running on more than one instance MUST build with one stable `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` shared by every instance. Next.js embeds the key at `next build`; with a key per instance, an action encrypted by one instance fails on another. The key is a base64-encoded 16-, 24- or 32-byte AES key (for example from `openssl rand -base64 32`) and is a secret.
 - When the acting user needs to see their own change (read-your-own-writes), the action MUST call `updateTag(tag)` after the mutation.
 - For changes other users can see later (eventual consistency), the action SHOULD call the two-argument `revalidateTag(tag, 'max')`.
 - An action MAY call `revalidatePath(path)` or `refresh()` for data no cache tag covers.
@@ -111,6 +117,7 @@ export default nextConfig;
 - **Env.** All env MUST be read through two Zod-validated modules: `config/env.server.ts` for server variables and `config/env.client.ts` for `NEXT_PUBLIC_` variables. MUST NOT scatter raw `process.env` reads.
 - **Server env.** `config/env.server.ts` MUST start with `import "server-only"`, so importing it from a Client Component fails the build.
 - **Client env.** `config/env.client.ts` MUST reference each variable statically (`process.env.NEXT_PUBLIC_X`). Next.js inlines only static references; `schema.parse(process.env)` sees no variables in a client bundle.
+- **Config env.** `next.config.ts` MAY read `process.env` directly. It runs at build time, outside the app module graph, and cannot import the `server-only` module.
 
 ## Sample folder structure
 
@@ -143,8 +150,9 @@ features/                    # VIEW layer, grouped by feature
 
 domains/                     # DATA layer, grouped by domain
   order/
+    dal.ts                   # server-only data access layer: DB and backend calls
     queries.ts               # 'use cache' reads, cacheTag
-    mutations.ts             # server actions
+    mutations.ts             # server actions: validate, check ownership, call dal.ts
     schema.ts                # Zod schemas
     types.ts                 # types derived from schema
   auth/
@@ -161,5 +169,5 @@ config/
   env.client.ts              # Zod-validated NEXT_PUBLIC_ env, static references
 
 proxy.ts                     # network boundary (Node runtime)
-next.config.ts               # cacheComponents: true, partialPrefetching: true
+next.config.ts               # cacheComponents, partialPrefetching, experimental.sri, CSP headers()
 ```

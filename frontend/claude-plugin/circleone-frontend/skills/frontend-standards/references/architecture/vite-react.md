@@ -18,6 +18,9 @@ The view layer is organized by feature. The data layer is organized by domain. R
 - Route search params MUST be validated with `validateSearch` using a Zod schema. MUST NOT read raw `window.location.search`.
 - The Zod 4 schema MUST be passed straight to `validateSearch`. MUST NOT add `@tanstack/zod-adapter`, which exists only for Zod 3.
 - Navigation MUST use the typed `Link` / `useNavigate`. MUST NOT build route strings by hand.
+- Navigation the user triggers (links, buttons) MUST use `<Link>`, which gives a real `href`, cmd/ctrl-click, and active state.
+- `useNavigate` MUST be used only for side-effect navigation, for example after a mutation succeeds.
+- Relative navigation (`to=".."`, `to="../categories"`) SHOULD pass `from`, so the path resolves from a known route and type-checks.
 
 ```tsx
 // ✅ File-based route; the Zod 4 schema goes straight to validateSearch
@@ -37,12 +40,47 @@ const status = new URLSearchParams(window.location.search).get("status");
 navigate({ to: `/orders?status=${status}` });
 ```
 
+## Router setup
+
+TanStack Query owns the freshness of server data. The router coordinates loading and preloading and leaves the decision to fetch to the query cache.
+
+- `createRouter` MUST set `defaultPreloadStaleTime: 0`. Settled preload data is then stale in the router at once, so TanStack Query alone decides whether to fetch.
+- `createRouter` SHOULD set `defaultPreload: "intent"`, so hovering, focusing, or touching a `<Link>` preloads its route.
+- `__root.tsx` MUST create the root route with `createRootRouteWithContext<{ queryClient: QueryClient }>()`, so every loader gets a typed `context.queryClient`. A named interface of the same shape is equivalent (see [Route boundaries](#route-boundaries)).
+- `router.tsx` MUST declare the `Register` module augmentation, so `Link`, `useNavigate`, and the other top-level APIs are typed against this router.
+
+```tsx
+// ✅ src/router.tsx: Query owns freshness, intent preloading, typed context, router registered
+import { QueryClient } from "@tanstack/react-query";
+import { createRouter } from "@tanstack/react-router";
+import { routeTree } from "./routeTree.gen";
+
+// main.tsx provides this same client through <QueryClientProvider>
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 60_000 } },
+});
+
+export const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultPreload: "intent",
+  defaultPreloadStaleTime: 0,
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
+```
+
 ## Loader vs component data fetching
 
 Loaders are the entry point for route-critical data. They hydrate the TanStack Query cache so the component reads from one source.
 
 - TanStack Query MUST be 5.102 or later.
 - Route-critical data (data the route cannot render without) MUST be initiated in the route `loader` with `await context.queryClient.query({ ...xQuery(params.id), staleTime: "static" })`. The component reads it with `useSuspenseQuery`.
+- A loader that depends on search params MUST receive them through `loaderDeps`, returning only the keys it uses. They become part of the loader's cache key; returning the whole `search` object reloads the route on every search change.
 - MUST NOT use `ensureQueryData`, `prefetchQuery`, `fetchQuery`, or their infinite variants (`ensureInfiniteQueryData`, `prefetchInfiniteQuery`, `fetchInfiniteQuery`). They are deprecated; use `query()` / `infiniteQuery()`.
 - `staleTime: "static"` MUST appear only at the loader call site. MUST NOT put it in a shared `queryOptions` factory, because there it disables `invalidateQueries` for every consumer.
 - `query()` does not retry by default. A loader whose source can fail transiently SHOULD set `retry`.
@@ -82,6 +120,46 @@ function OrderPage() {
     getOrder(id).then(setOrder);
   }, [id]);
   if (!order) return <Spinner />;
+}
+```
+
+## Route boundaries
+
+Every route has a loading, an error, and a not-found path, as Stack A has with `loading.tsx`, `error.tsx`, and `not-found.tsx`. A route without its own `errorComponent` or `notFoundComponent` uses the nearest parent's; a route without a `pendingComponent` falls back to the router's `defaultPendingComponent`.
+
+- `__root.tsx` MUST define `errorComponent` and `notFoundComponent`. Without them the router falls back to its bare defaults.
+- A route that reads data with `useSuspenseQuery` MUST have an `errorComponent`, its own or inherited, that calls `useQueryErrorResetBoundary().reset()` on mount and retries with `router.invalidate()`. Without the reset, the failed query stays in its error state and the retry shows the same error.
+- A route with route-critical data SHOULD render a skeleton through its `pendingComponent` or the router's `defaultPendingComponent`. The router shows it once a loader runs longer than `pendingMs` (1 second by default).
+
+```tsx
+// ✅ src/routes/__root.tsx: typed context, root error and not-found boundaries
+import { useEffect } from "react";
+import {
+  useQueryErrorResetBoundary,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { createRootRouteWithContext, useRouter } from "@tanstack/react-router";
+
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  errorComponent: RootError,
+  notFoundComponent: NotFoundPage,
+});
+
+function RootError() {
+  const router = useRouter();
+  const queryErrorResetBoundary = useQueryErrorResetBoundary();
+
+  // Clear failed queries on mount, so the retried render fetches again
+  useEffect(() => {
+    queryErrorResetBoundary.reset();
+  }, [queryErrorResetBoundary]);
+
+  // invalidate() reruns the loaders and resets the router's error boundary
+  return <ErrorState onRetry={() => router.invalidate()} />;
 }
 ```
 
@@ -193,7 +271,7 @@ View layer by feature, data layer by domain, routes owned by the router.
 ```
 src/
   main.tsx                   # app entry, router + QueryClient providers
-  router.tsx                 # createRouter, context: { queryClient }
+  router.tsx                 # createRouter, context: { queryClient }, Register
   routeTree.gen.ts           # GENERATED, committed, never hand-edited
 
   routes/                    # file-based routes (thin)

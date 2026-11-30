@@ -73,6 +73,25 @@ const bugReportSchema = z.object({
 />
 ```
 
+### Stacks A and B
+
+The registry controls are built on Base UI (see [`styling.md`](./styling.md#registry-first)). Their change handlers (`onValueChange`, `onCheckedChange`) receive two arguments: the new value and an `eventDetails` object.
+
+- A control's change handler MUST forward only the value to the form library. MUST NOT pass the library's handler to the control directly.
+
+```tsx
+// ✅ Only the value reaches the form library (RHF shown; TanStack calls field.handleChange)
+<Switch
+  checked={field.value}
+  onCheckedChange={(checked) => field.onChange(checked)}
+/>
+```
+
+```tsx
+// ❌ The form library's handler also receives Base UI's eventDetails
+<Switch checked={field.value} onCheckedChange={field.onChange} />
+```
+
 ### Stack C
 
 - Stack C MUST provide a team-owned compound `Field` family (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, plus group parts as needed) in `shared/components/ui/field.tsx`, following the compound rules in [`components.md`](./components.md). MUST NOT hand-roll label or error markup elsewhere.

@@ -130,7 +130,7 @@ A change is done only when all of the following hold. A reviewer MUST NOT approv
 | **Stack A**      | The Next.js 16 App Router application.                                             |
 | **Stack B**      | The Vite + React + TanStack Router application.                                    |
 | **Stack C**      | The React Native + Expo mobile application.                                        |
-| **Registry**     | The custom component registry built on shadcn/ui. The source of UI primitives.     |
+| **Registry**     | The custom component registry built on shadcn/ui with Base UI primitives (Stacks A and B). The source of UI primitives. |
 | **Boundary**     | A point where untrusted data enters the app (network, form, URL, storage, file).   |
 | **Server state** | Data owned by the server and cached on the client (TanStack Query, fetch cache).   |
 | **Client state** | UI state owned entirely by the client (Zustand, Jotai).                            |

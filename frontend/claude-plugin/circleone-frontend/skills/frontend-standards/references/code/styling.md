@@ -5,7 +5,7 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 ## Tailwind only
 
 - Styling MUST be Tailwind utilities. MUST NOT use CSS modules, styled-components, Sass, or standalone `.css` files, except the single global stylesheet that holds tokens and the base layer.
-- MUST NOT use inline `style={{}}` except for a genuinely dynamic value that cannot be a class (a computed transform, a CSS variable set from JS), or the React Aria layer pin in [Layering (z-index)](#layering-z-index).
+- MUST NOT use inline `style={{}}` except for a genuinely dynamic value that cannot be a class (a computed transform, a CSS variable set from JS).
 
 ```tsx
 // ✅ Dynamic value via CSS variable, everything else is a class
@@ -71,6 +71,14 @@ import { Button } from "@/shared/components/ui/button";
   Save
 </button>
 ```
+
+### Stacks A and B
+
+- The registry MUST use Base UI as its primitive base.
+- `components.json` MUST record the base with a `base-*` style, for example `"style": "base-nova"`. The prefix names the primitive library, and shadcn does not allow the style to change after initialization.
+- Registry items built on Radix or React Aria MUST NOT be added.
+
+A move to [UI SDK](https://ui-sdk.dev) is planned once it is stable.
 
 ## Variants: `cva`
 
@@ -271,7 +279,7 @@ export const cn = createCn({
 
 ## Layering (z-index)
 
-One principle drives everything here: **portals do the stacking; `z-index` only orders in-page chrome.** Whichever primitive library the registry resolves to (Radix, Base UI, React Aria), floating surfaces are portaled to the end of `<body>` and stack by DOM order. Radix and Base UI set no z-index, and shadcn's registry adds a uniform defensive `z-50`. React Aria is the exception: its overlay positioning sets an inline `zIndex: 100000`, above the Toast layer (rule below). The scale below is library-agnostic and survives a registry swap.
+One principle drives everything here: **portals do the stacking; `z-index` only orders in-page chrome.** On Stacks A and B the registry is built on Base UI (see [Registry first](#registry-first)). Its floating surfaces are portaled to the end of `<body>` and stack by DOM order. Base UI sets no z-index, and shadcn's registry adds a uniform defensive `z-50`. The scale below is library-agnostic and survives a registry swap.
 
 - The app root MUST create its own stacking context with `isolation: isolate` (the `isolate` utility on the root layout wrapper in Stack A, on the `#root` wrapper in Stack B). Portals render after that wrapper, so no in-page z-index — however large — can ever cover a portaled surface.
 - Every `z-index` MUST be a layer from the table below. MUST NOT use arbitrary `z-[...]` or a number outside the table. A missing layer is added to this table first, never inlined.
@@ -291,7 +299,6 @@ Rules that keep the table honest:
 
 - All portaled surfaces share the single Popup layer. MUST NOT raise one popup above another with z-index (tooltip above dialog, select above sheet): ordering between portaled surfaces comes from portal order in the DOM — a tooltip opened from inside a dialog is appended after it and stacks above it automatically. If a portaled surface renders behind another, the bug is portal order or a missing portal, never a too-small z-index.
 - Registry `ui/` components already carry their layer. MUST NOT edit the z-index inside a registry component to fix a feature-level stacking problem.
-- On a React Aria base, each registry overlay component MUST pin `style={{ zIndex: 50 }}` to put itself on the Popup layer. A class cannot override React Aria's inline `zIndex: 100000`.
 - Feature code SHOULD NOT need anything above Fixed (`z-30`); floating UI comes from the registry, which already owns Popup.
 - `<Toaster />` SHOULD be mounted last in the root layout, so DOM order backs up its layer.
 - z-index only competes inside one stacking context. When an element "won't come to the front", the ancestor that creates a stacking context (`transform`, `filter`, `opacity`, `will-change`, `isolate`) SHOULD be found and fixed first; raising the number is treating the symptom.
@@ -343,3 +350,17 @@ These keep shared code predictable so any developer can read and extend another'
   <span className="z-[999] h-6 w-6 mr-2" />
 </div>
 ```
+
+## Visual craft
+
+Craft defaults adapted from "Refactoring UI" by Adam Wathan and Steve Schoger. They raise baseline quality. Most are SHOULD; the one that review can check objectively is a MUST. Empty states are required by [Required states](./components.md#required-states) in `components.md`. Contrast and visible focus are accessibility rules, and [`../accessibility.md`](../accessibility.md) wins on conflict.
+
+- Every interactive element MUST define hover, focus, active, and disabled states. A control with only a default state is incomplete.
+- Hierarchy SHOULD come from de-emphasis, not only emphasis. Limit how much shouts: lower the weight and color of secondary content instead of enlarging the primary.
+- A label SHOULD NOT compete with its value. Rank them with size, weight, and color so the value reads first.
+- Layouts SHOULD start with generous whitespace and tighten from there, rather than cramming and adding space later.
+- Meaningful text SHOULD NOT rely on light gray on white. De-emphasized text still has to meet [Color and contrast](../accessibility.md#color-and-contrast).
+
+### Stack C
+
+Native has no hover. The interaction states are pressed (the `active:` variant) and disabled.

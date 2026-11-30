@@ -1,5 +1,7 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/code/forms.md
 
+> Contents: Library selection · Validation and types · Schema naming · Primitives · Error contract · Messages · Default values · Grouping · Keyboard and focus order · Client and server validation · Reset
+
 # Forms
 
 Applies to all three stacks; Stack C differences are under `### Stack C` subheadings. Read [`../conventions.md`](../conventions.md) first. This file holds the rules common to every form. Library-specific wiring lives in the two guides:
@@ -31,6 +33,12 @@ Everything below applies regardless of library.
 
 - Forms MUST be built from the registry `<Field />` family (`Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`, `FieldContent`, `FieldSeparator`). MUST NOT hand-roll label, description, or error markup.
 - MUST NOT use the legacy shadcn form pattern: `<Form />`, `<FormField />`, `<FormItem />`, `<FormControl />`, `<FormMessage />`.
+
+### Stacks A and B
+
+The registry controls are built on Base UI (see [`styling.md`](./styling.md#registry-first)). Their change handlers (`onValueChange`, `onCheckedChange`) receive two arguments: the new value and an `eventDetails` object.
+
+- A control's change handler MUST forward only the value to the form library. MUST NOT pass the library's handler to the control directly.
 
 ### Stack C
 

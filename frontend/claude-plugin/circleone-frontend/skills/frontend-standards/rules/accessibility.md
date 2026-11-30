@@ -1,6 +1,6 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../references/accessibility.md
 
-> Contents: Target and enforcement · CI gate · Semantic HTML · Keyboard · Focus visible · Color and contrast · Text size · Forms · Images and media · ARIA · Motion · WCAG 2.2 criteria · Build UIs that don't suck · Manual checks before PR
+> Contents: Target and enforcement · CI gate · Semantic HTML · Keyboard · Focus visible · Color and contrast · Text size · Forms · Images and media · ARIA · Motion · WCAG 2.2 criteria · Manual checks before PR
 
 # Accessibility
 
@@ -170,17 +170,6 @@ Screen-reader users on native move by swipe, not by Tab.
 
 - Touch targets SHOULD be at least 44×44 pt on iOS and 48×48 dp on Android.
 - A touch target MUST NOT be smaller than 28×28 pt (dp on Android). `hitSlop` MAY extend the touch area to reach the size.
-
-## Build UIs that don't suck
-
-Craft defaults adapted from Adam Wathan's "Refactoring UI". These raise baseline quality. Most are SHOULD; the two that are objectively checkable in review are MUST.
-
-- Every interactive element MUST define hover, focus, active, and disabled states. A control with only a default state is incomplete.
-- Every data view MUST design its empty state, not just its populated state (see [`code/components.md`](./code/components.md)).
-- Hierarchy SHOULD come from de-emphasis, not only emphasis. Limit how much shouts; lower the weight and color of secondary content instead of enlarging the primary.
-- A label SHOULD NOT compete with its value. Rank them with size, weight, and color so the value reads first.
-- Layouts SHOULD start with generous whitespace and tighten from there, rather than cramming and adding space later.
-- Meaningful text SHOULD NOT rely on light-gray-on-white. Keep real contrast (see Color and contrast).
 
 ## Manual checks before PR
 

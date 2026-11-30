@@ -43,7 +43,7 @@ The control determines how `field` connects. Two patterns only.
 
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
 
-- Non-text controls MUST bind `field.value` and `field.onChange` explicitly. MUST NOT spread `field` onto them; they do not take a native `onChange` event.
+- Non-text controls MUST bind `field.value` and pass only the new value to `field.onChange`, as in `onValueChange={(value) => field.onChange(value)}` (see [`forms.md`](./forms.md#primitives)). MUST NOT spread `field` onto them; they do not take a native `onChange` event.
 - Non-text controls MUST also bind `onBlur={field.onBlur}` on their focusable element (the `SelectTrigger` for a Select). `onTouched` validation starts on the first blur, so without it these controls are never validated before submit.
 - Non-text controls SHOULD bind `ref={field.ref}` on the focusable element, so focus moves to the first invalid field on submit.
 
