@@ -30,7 +30,7 @@ Then read by area:
 | ---------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | Architecture (Stack A) | [`architecture/nextjs.md`](./architecture/nextjs.md)               | Folder layout, server/client split, Server Actions, caching, boundaries         |
 | Architecture (Stack B) | [`architecture/vite-react.md`](./architecture/vite-react.md)       | Folder layout, TanStack Router, loaders, code splitting, env vars               |
-| Architecture (Stack C) | [`architecture/expo-react-native.md`](./architecture/expo-react-native.md) | Folder layout, Expo Router, TanStack Query on native, env vars, EAS     |
+| Architecture (Stack C) | [`architecture/expo-react-native.md`](./architecture/expo-react-native.md) | Folder layout, Expo Router, protected routes, TanStack Query on native, env vars |
 | TypeScript             | [`code/typescript.md`](./code/typescript.md)                       | tsconfig flags, type vs interface, `any`/`unknown`, assertions                  |
 | Components             | [`code/components.md`](./code/components.md)                       | Categories, compound vs unitary structure, props, memoization, states           |
 | Styling                | [`code/styling.md`](./code/styling.md)                             | Tailwind, registry-first, `cva`, theme tokens, dark mode                        |
@@ -39,6 +39,7 @@ Then read by area:
 | Forms (shared)         | [`code/forms.md`](./code/forms.md)                                 | Library selection, Zod schema rule, registry `<Field />` family, error contract |
 | Forms: React Hook Form | [`code/forms-react-hook-form.md`](./code/forms-react-hook-form.md) | RHF wiring: `<Controller />`, field spread, `useFieldArray`, server errors      |
 | Forms: TanStack Form   | [`code/forms-tanstack-form.md`](./code/forms-tanstack-form.md)     | TanStack Form wiring: `form.Field` render prop, `field.state`, array mode       |
+| i18n                   | [`code/i18n.md`](./code/i18n.md)                                   | Translations, typed keys, locale formatting, locale-safe casing                 |
 | Testing                | [`testing.md`](./testing.md)                                       | Critical flows, behavior-first tests, agent harness, runners, E2E, flaky policy |
 | Performance            | [`performance.md`](./performance.md)                               | Budgets, images, fonts, dynamic imports, memoization, CI gates                  |
 | Accessibility          | [`accessibility.md`](./accessibility.md)                           | WCAG 2.2 AA, semantic HTML, keyboard, focus, contrast, labels                   |
@@ -46,7 +47,9 @@ Then read by area:
 | Tooling (editor)       | [`tooling/editor.md`](./tooling/editor.md)                         | Required extensions, `.vscode/settings.json`, `.editorconfig`                   |
 | Tooling (lint/format)  | [`tooling/lint-format.md`](./tooling/lint-format.md)               | ESLint/Prettier config, pre-commit hooks, CI checks                             |
 
-When a rule differs between stacks, the file states both explicitly under stack subheadings. When no stack is named, the rule applies to both.
+When a rule differs between stacks, the file states it explicitly under stack subheadings. When no stack is named, the rule applies to all three. Rules that only make sense in a browser bind Stacks A and B (see [`conventions.md`](./conventions.md)).
+
+The review history of these standards is in [`audits/`](./audits/).
 
 ## Reporting issues and proposing changes
 

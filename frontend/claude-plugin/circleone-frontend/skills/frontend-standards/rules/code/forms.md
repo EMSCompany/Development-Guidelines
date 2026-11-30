@@ -38,11 +38,14 @@ Everything below applies regardless of library.
 
 ## Error contract
 
-A field in an invalid state MUST express it in all three places. Missing any one is a defect.
+A field in an invalid state MUST express it in all four places. Missing any one is a defect. The accessibility side of this contract is owned by [`../accessibility.md`](../accessibility.md).
 
 1. `data-invalid` on the `<Field />`.
 2. `aria-invalid` on the control (`<Input />`, `<SelectTrigger />`, `<Checkbox />`, etc.).
-3. `<FieldError />` rendered with the field's errors.
+3. `aria-describedby` on the control, pointing at the `<FieldError />` element's `id`.
+4. `<FieldError />` rendered with the field's errors and that `id`.
+
+The examples derive the error element's id from the field name: `` `${field.name}-error` ``, called `errorId` in the library guides.
 
 ### Stack C
 
@@ -56,6 +59,8 @@ Native views have no DOM attributes. An invalid field MUST instead:
 
 - Validation messages MUST live in the Zod schema. MUST NOT duplicate or rewrite a message in JSX.
 
+With i18n, the schema message is a translation key, translated at render time (see [`i18n.md`](./i18n.md)).
+
 ## Default values
 
 - `defaultValues` MUST be provided for every field. A field MUST NOT switch between controlled and uncontrolled across its lifecycle.
@@ -64,10 +69,20 @@ Native views have no DOM attributes. An invalid field MUST instead:
 
 - Checkbox groups and radio groups MUST be wrapped in `<FieldSet>` with a `<FieldLegend>`. A single checkbox/switch does not need a fieldset.
 
-## Shared client and server validation
+## Client and server validation
+
+The form schema lives in the owning domain's `schema.ts` on every stack (see [`state-and-data.md`](./state-and-data.md)). Who validates on the server depends on the stack.
+
+### Stack A
 
 - The same Zod schema MUST validate on the client (form) and on the server (Server Action or Route Handler). MUST NOT duplicate the validation logic.
-- The schema lives in the domain layer and is imported by both sides (see [`state-and-data.md`](./state-and-data.md) and [`../security.md`](../security.md)).
+- The schema MUST be imported by both sides from the domain layer (see [`../security.md`](../security.md)).
+
+### Stacks B and C
+
+These stacks talk to a backend the frontend does not own. Client validation is for user feedback only: the backend validates every request independently, and its rejections land on the offending fields (see the Server errors section of your library guide).
+
+- The form schema MUST mirror the API's request contract (shape and constraints).
 
 ## Reset
 

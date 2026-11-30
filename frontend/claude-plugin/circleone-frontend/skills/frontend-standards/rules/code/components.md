@@ -1,32 +1,48 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/code/components.md
 
+> Contents: File-per-component and exports · Component categories · Component structure · Props · children over render props · Conditional rendering · Memoization · Lists, keys, stable identity · Inline event handlers · Required states · Error boundary placement
+
 # Components
 
 Applies to all three stacks. Read [`../conventions.md`](../conventions.md) first. Naming details live in [`naming.md`](./naming.md); the full memoization rule lives in [`../performance.md`](../performance.md).
 
 ## File-per-component and exports
 
-- One component per file. Filename is kebab-case; the component identifier is PascalCase. The parts of a compound component are the one exception (see [Component structure](#component-structure)).
-- Use named exports. MUST NOT use default exports for components.
-- Exception: Stack A route files (`page.tsx`, `layout.tsx`, `error.tsx`, `not-found.tsx`, `loading.tsx`) MUST use default exports, because Next.js requires it.
+- A file MUST hold one component. The parts of a compound component are the one exception (see [Component structure](#component-structure)).
+- The filename MUST be kebab-case and the component identifier PascalCase (see [`naming.md`](./naming.md)).
+- Components MUST use named exports. MUST NOT use default exports.
+- Exception: a file that the framework loads by convention MUST default-export, because the framework requires it. The stack subsections below list these files.
+
+### Stack A
+
+- Files that Next.js loads by convention MUST default-export: `page`, `layout`, `template`, `default`, `error`, `global-error`, `not-found`, `loading`.
+
+### Stack B
+
+TanStack Router route files export `Route` as a named export, so the exception does not arise.
+
+### Stack C
+
+- Route and layout files in `src/app` MUST default-export. They MAY also named-export `ErrorBoundary` and `unstable_settings`.
+- The default-exported route component SHOULD be named `<Name>Route` and render a feature screen (example in [`../architecture/expo-react-native.md`](../architecture/expo-react-native.md)).
 
 ## Component categories
 
 Every component belongs to one of four buckets. Import direction flows one way: `page` -> `feature` -> `ui`, with `layout` alongside.
 
-- **`ui/`**: registry primitives and presentational components. No app data, no stores, no queries. Props in, markup out.
-- **`feature/`**: feature-aware components. MAY read state and server data, compose `ui/` pieces.
-- **`layout/`**: structural shells (headers, sidebars, page frames). Composition only.
-- **page**: route entry. Thin. Composes features and wires data.
+- **ui** (`shared/components/ui/`): registry primitives and presentational components. No app data, no stores, no queries. Props in, markup out.
+- **feature** (`features/<feature>/`): feature-aware components. MAY read state and server data, compose `ui/` pieces.
+- **layout** (`shared/components/layout/`): structural shells (headers, sidebars, page frames). Composition only.
+- **page**: route entry (the route file for your stack). Thin. Composes features and wires data.
 
 Rules:
 
-- A `ui/` component MUST NOT import from `feature/`, read a store, or call a query hook.
+- A component in `shared/components/ui/` MUST NOT import from `features/`, read a store, or call a query hook.
 - A page MUST NOT contain business logic or markup that belongs in a feature.
 
 ## Component structure
 
-Categories say where a component lives. Structure says how its API is shaped, and there are two shapes. Every component is one of them. The two axes are independent: a `ui/` primitive and a `feature/` component can each be either.
+Categories say where a component lives. Structure says how its API is shaped, and there are two shapes. Every component is one of them. The two axes are independent: a `ui/` primitive and a feature component can each be either.
 
 - **Compound**: a root plus named parts, exported together and composed by the caller (`Card`, `CardHeader`, `CardContent`). The caller decides which parts exist and in what order.
 - **Unitary**: a single component with a fixed internal arrangement, configured by props. The component decides the layout; the caller fills it in.
@@ -54,7 +70,8 @@ Each of these is the caller asking for reach that the props do not give it. They
 - A part MUST forward its typed rest props. On Stacks A and B it MUST also accept `className` and merge it last with `cn()`, like any shared component (see [`styling.md`](./styling.md)).
 - A part SHOULD render a single element. Structure nested inside a part is structure the caller cannot reach, which is the problem being solved.
 - Every part MUST carry `data-slot="<root>-<part>"` in kebab-case.
-- Layout that depends on another part MUST be expressed against those slots (`has-data-[slot=card-footer]:pb-0`). The root MUST tolerate an absent part and MUST NOT assert that one was passed.
+- Layout that depends on another part MUST be expressed against those slots (`has-data-[slot=card-footer]:pb-0`).
+- The root MUST tolerate an absent part. MUST NOT assert that one was passed.
 - State shared between parts MUST travel through a context created by the root.
 - MUST NOT inject props into parts with `React.Children.map` and `cloneElement`. It breaks the moment a part is wrapped, reordered, or rendered by the caller's own component.
 - A part that reads the root's context MUST throw when rendered outside its root, and the message MUST name the root so the caller knows what to wrap it in.
@@ -64,24 +81,25 @@ Each of these is the caller asking for reach that the props do not give it. They
 - The composition rules above hold: parts, naming, one file, context, and the `cloneElement` ban. The web styling hooks do not.
 - A part MUST accept `className` and merge it last with `cn()`, and MUST forward `style`, so the caller can override its styling (see [`styling.md`](./styling.md), Stack C).
 - `ui/` primitives MUST come from `@rn-primitives` first, then the React Native Reusables CLI, and only then be hand-rolled.
-- Each primitive is one file with two layers: a module-private headless layer (state, accessibility, `@rn-primitives` wiring) and a `cva` skin that the file exports.
+- Each primitive MUST be one file with two layers: a module-private headless layer (state, accessibility, `@rn-primitives` wiring) and a `cva` skin that the file exports.
 - `data-slot` does not transfer: RN has no DOM attributes and no attribute selectors, so one part cannot be styled by another part's presence.
 - Presence-dependent layout MUST come from state the root already owns, or from a part registering itself through the root's context. MUST NOT inspect or clone `children` to detect which parts were passed.
 
 ## Props
 
-- Props MUST be typed with a `type` named `XProps`. Destructure in the signature.
+- Props MUST be typed with a `type` named `XProps`, and SHOULD be destructured in the signature.
 - MUST NOT spread an unknown object onto a DOM element. Spread only an explicit, typed rest for registry pass-through.
-- Boolean props default to `false`. Name them so the default reads correctly (see [`naming.md`](./naming.md)).
+- Boolean props SHOULD default to `false`, named so that the default reads correctly (see [`naming.md`](./naming.md)).
 
 ## children over render props
 
-- Prefer `children` for composition. Reach for a render prop only when the child needs arguments the parent computes.
+- Composition SHOULD use `children`. A render prop SHOULD NOT be used unless the child needs arguments the parent computes.
 
 ## Conditional rendering
 
-- Use `&&` only with a real boolean. MUST NOT use `&&` on a number or string; `0` and `""` render as themselves.
-- Use a ternary returning `null` for either/or. Extract to a variable or early return when nesting grows past one level.
+- The left side of `&&` MUST be a real boolean. MUST NOT use `&&` on a number or string; `0` and `""` render as themselves.
+- Either/or rendering SHOULD use a ternary, with `null` for the empty branch.
+- Conditional JSX nested past one level SHOULD be extracted to a variable or an early return.
 
 ## Memoization
 
@@ -92,16 +110,22 @@ React Compiler memoizes for you. The rule lives in [`../performance.md`](../perf
 ## Lists, keys, stable identity
 
 - Keys MUST be stable domain IDs. MUST NOT use the array index, except for a provably static list that never reorders, filters, or inserts.
+- TanStack Form array fields MAY key by index. The library addresses items by positional name (`emails[${index}]`) and has no per-item id (see [`forms-tanstack-form.md`](./forms-tanstack-form.md)).
 - MUST NOT generate keys at render (`Math.random()`, `crypto.randomUUID()` inside `map`).
+
+### Stack C
+
+- A virtualized list MUST set `keyExtractor` to return a stable domain id. The index rules above apply unchanged.
 
 ## Inline event handlers
 
-- Inline arrow handlers are allowed.
-- Extract to a named `handleX` function when the body exceeds one or two lines or is reused.
+- Inline arrow handlers MAY be used.
+- A handler whose body exceeds one or two lines, or that is reused, SHOULD be extracted to a named `handleX` function.
 
 ## Required states
 
-- A component that loads async data MUST handle three states explicitly: loading, empty, and error. Empty is distinct from loading.
+- A component that loads async data without suspending MUST handle three states explicitly: loading, empty, and error. Empty is distinct from loading.
+- A component that suspends (`useSuspenseQuery`, or an async Server Component on Stack A) MAY leave loading to the nearest `<Suspense>` and errors to the nearest error boundary. It MUST still render the empty state itself.
 
 ## Error boundary placement
 
@@ -112,9 +136,13 @@ Place boundaries where a failure should be contained, not on every component.
 
 ### Stack A
 
-- Rely on route `error.tsx` for segment-level failures (see [`../architecture/nextjs.md`](../architecture/nextjs.md)). Add a component-level boundary only around an independently-failing widget.
+- Segment-level failures SHOULD be left to the route segment's `error.tsx` (see [`../architecture/nextjs.md`](../architecture/nextjs.md)). Component-level boundaries are for independently-failing widgets only.
 
 ### Stack B
 
-- Provide a root boundary in `__root.tsx`. Add component-level boundaries only around independently-failing widgets.
+- `__root.tsx` MUST provide a root error boundary. Component-level boundaries are for independently-failing widgets only.
+
+### Stack C
+
+- The root `src/app/_layout.tsx` MUST export `ErrorBoundary`. A route MAY export its own `ErrorBoundary` to contain a failure.
 

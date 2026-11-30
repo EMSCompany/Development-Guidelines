@@ -31,8 +31,8 @@ const form = useForm<BugReportValues>({
 
 ## Controller
 
-- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives; they are controlled components.
-- `isInvalid` comes from `fieldState.invalid`, fed into the shared error contract.
+- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives: one wiring pattern covers every control, and `fieldState` feeds the error contract.
+- The invalid state MUST come from `fieldState.invalid` and feed the shared error contract (see [`forms.md`](./forms.md)).
 
 ## Wiring per control type
 
@@ -64,7 +64,8 @@ The control determines how `field` connects. Two patterns only.
 
 ## Server errors
 
-- Server-side validation failures MUST be mapped back onto the offending fields with `setError`. A toast MAY accompany it but MUST NOT be the only signal.
+- Server-side validation failures MUST be mapped back onto the offending fields with `setError`.
+- A toast MAY accompany the field error. MUST NOT make it the only signal.
 
 ## React Native wiring
 

@@ -39,26 +39,36 @@ useForm({ resolver: zodResolver(schema), mode: "onChange" });
 
 ## Controller
 
-- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives; they are controlled components.
-- `isInvalid` comes from `fieldState.invalid`, fed into the shared error contract.
+- Every registry-bound control MUST be wrapped in `<Controller />`. MUST NOT call `register` on registry primitives: one wiring pattern covers every control, and `fieldState` feeds the error contract.
+- The invalid state MUST come from `fieldState.invalid` and feed the shared error contract (see [`forms.md`](./forms.md)).
 
 ```tsx
 // ✅ Controller drives the field; error contract satisfied
 <Controller
   name="title"
   control={form.control}
-  render={({ field, fieldState }) => (
-    <Field data-invalid={fieldState.invalid}>
-      <FieldLabel htmlFor={field.name}>Title</FieldLabel>
-      <Input {...field} id={field.name} aria-invalid={fieldState.invalid} />
-      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-    </Field>
-  )}
+  render={({ field, fieldState }) => {
+    const errorId = `${field.name}-error`;
+    return (
+      <Field data-invalid={fieldState.invalid}>
+        <FieldLabel htmlFor={field.name}>Title</FieldLabel>
+        <Input
+          {...field}
+          id={field.name}
+          aria-invalid={fieldState.invalid}
+          aria-describedby={fieldState.invalid ? errorId : undefined}
+        />
+        {fieldState.invalid && (
+          <FieldError id={errorId} errors={[fieldState.error]} />
+        )}
+      </Field>
+    );
+  }}
 />
 ```
 
 ```tsx
-// ❌ register on a controlled registry input: value/onChange not wired correctly
+// ❌ register: a second wiring pattern, and no fieldState for the error contract
 <Input {...form.register("title")} />
 ```
 
@@ -71,9 +81,13 @@ The control determines how `field` connects. Two patterns only.
 - Text controls MUST spread `field` directly.
 
 ```tsx
-// ✅
-<Input {...field} id={field.name} aria-invalid={fieldState.invalid} />
-<Textarea {...field} id={field.name} aria-invalid={fieldState.invalid} />
+// ✅ errorId as in Controller above
+<Textarea
+  {...field}
+  id={field.name}
+  aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
+/>
 ```
 
 ### `value` + `onChange` (Select, Checkbox, Switch, RadioGroup)
@@ -90,6 +104,7 @@ The control determines how `field` connects. Two patterns only.
     ref={field.ref}
     onBlur={field.onBlur}
     aria-invalid={fieldState.invalid}
+    aria-describedby={fieldState.invalid ? errorId : undefined}
   >
     <SelectValue placeholder="Select" />
   </SelectTrigger>
@@ -104,6 +119,7 @@ The control determines how `field` connects. Two patterns only.
   onCheckedChange={field.onChange}
   onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
 />
 ```
 
@@ -129,6 +145,7 @@ The control determines how `field` connects. Two patterns only.
   }
   onBlur={field.onBlur}
   aria-invalid={fieldState.invalid}
+  aria-describedby={fieldState.invalid ? errorId : undefined}
 />
 ```
 
@@ -164,35 +181,46 @@ const { fields, append, remove } = useFieldArray({
   name: "emails",
 });
 
-{
-  fields.map((field, index) => (
+<FieldGroup>
+  {fields.map((field, index) => (
     <Controller
       key={field.id}
       name={`emails.${index}.address`}
       control={form.control}
-      render={({ field: f, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <Input {...f} aria-invalid={fieldState.invalid} />
-          {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-        </Field>
-      )}
+      render={({ field: f, fieldState }) => {
+        const errorId = `${f.name}-error`;
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <Input
+              {...f}
+              id={f.name}
+              aria-invalid={fieldState.invalid}
+              aria-describedby={fieldState.invalid ? errorId : undefined}
+            />
+            {fieldState.invalid && (
+              <FieldError id={errorId} errors={[fieldState.error]} />
+            )}
+          </Field>
+        );
+      }}
     />
-  ));
-}
+  ))}
+</FieldGroup>;
 ```
 
 ```tsx
 // ❌ Index key: removing an item misattributes state to the wrong row
-{
-  fields.map((field, index) => (
+<FieldGroup>
+  {fields.map((field, index) => (
     <Controller key={index} name={`emails.${index}.address`} /* ... */ />
-  ));
-}
+  ))}
+</FieldGroup>
 ```
 
 ## Server errors
 
-- Server-side validation failures MUST be mapped back onto the offending fields with `setError`. A toast MAY accompany it but MUST NOT be the only signal.
+- Server-side validation failures MUST be mapped back onto the offending fields with `setError`.
+- A toast MAY accompany the field error. MUST NOT make it the only signal.
 
 ```tsx
 // ✅ Field-level server error lands on the field

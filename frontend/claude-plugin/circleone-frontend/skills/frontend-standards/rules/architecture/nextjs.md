@@ -1,8 +1,15 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/architecture/nextjs.md
 
+> Contents: Version floor · Required folder layout · Route groups · Server vs Client components · Server Actions · Caching defaults · Required boundaries · Proxy (`proxy.ts`) · Metadata · Forbidden patterns · Cross-cutting concerns · Sample folder structure
+
 # Architecture: Next.js (Stack A)
 
 Rules for the Next.js 16 App Router application. Stack B has its own file at [`vite-react.md`](./vite-react.md), Stack C at [`expo-react-native.md`](./expo-react-native.md). Read [`../conventions.md`](../conventions.md) first.
+
+## Version floor
+
+- The app MUST run Next.js 16.4.5 or later. Earlier releases are exposed to the November 2026 Cache Components shell-poisoning advisory.
+- Every Next.js security release MUST be applied.
 
 ## Required folder layout
 
@@ -18,8 +25,8 @@ The view layer is organized by feature. The data layer is organized by domain. A
 
 ## Server vs Client components
 
-- Default to Server Components. Add `'use client'` only for state, effects, browser APIs, or event handlers.
-- Push `'use client'` to the leaf. Keep data fetching and composition in Server Components above it.
+- A component MUST be a Server Component unless it needs state, effects, browser APIs, or event handlers.
+- The `'use client'` boundary MUST sit on the smallest interactive leaf. Data fetching and composition MUST stay in Server Components above it.
 - MUST NOT add `'use client'` to a file only because a child needs it.
 - MUST NOT put `'use client'` in `layout.tsx`.
 
@@ -28,24 +35,30 @@ The view layer is organized by feature. The data layer is organized by domain. A
 - Use Server Actions for mutations (create, update, delete). MUST NOT use them for reads a Server Component or Route Handler can do.
 - MUST validate every input with Zod at the top of the action (see [`../security.md`](../security.md)).
 - MUST authorize inside the action. Never trust the client to gate it.
-- After a successful mutation, MUST revalidate affected data with the two-argument `revalidateTag(tag, 'max')` or `revalidatePath`.
+- When the acting user needs to see their own change (read-your-own-writes), the action MUST call `updateTag(tag)` after the mutation.
+- For changes other users can see later (eventual consistency), the action SHOULD call the two-argument `revalidateTag(tag, 'max')`.
+- An action MAY call `revalidatePath(path)` or `refresh()` for data no cache tag covers.
+- An action that redirects MUST update or revalidate before calling `redirect()`. `redirect()` throws, so code after it never runs.
+- A Route Handler (such as a webhook) that needs data expired immediately MUST call `revalidateTag(tag, { expire: 0 })`. `updateTag` works only in Server Actions.
 
 ## Caching defaults
 
-This app runs `cacheComponents: true`. Nothing is cached unless explicitly marked.
+This app runs `cacheComponents: true` with `partialPrefetching: true`. Nothing is cached unless explicitly marked.
 
 - `next.config.ts` MUST set `cacheComponents: true`.
+- `next.config.ts` MUST also set `partialPrefetching: true`. The November 2026 shell-poisoning advisory hit self-hosted apps that left it unset.
 - Cache data with `'use cache'` plus an explicit `cacheLife` profile. MUST NOT rely on implicit defaults.
 - MUST tag cached data with `cacheTag` so mutations can target it.
 - Wrap per-request or per-user work in `<Suspense>`. MUST NOT cache it.
+- MUST NOT use `'use cache: private'`. It caches per-user data, which the rule above bans.
 
 ## Required boundaries
 
 - Every route segment that fetches data MUST provide `loading.tsx` and `error.tsx`.
 - Every dynamic segment that can 404 MUST provide `not-found.tsx` and call `notFound()` on missing data.
 - `error.tsx` MUST be a Client Component and MUST expose retry via `reset`.
-- The root `app/` MUST have a global `error.tsx` and `not-found.tsx`.
-- When we fetch data in the component we should always have loading, 0 output and error state ui returns.
+- The root `app/` MUST have `error.tsx`, `global-error.tsx`, and `not-found.tsx`. The root `error.tsx` does not catch errors thrown by the root layout; `global-error.tsx` does.
+- `global-error.tsx` MUST be a Client Component and MUST render its own `<html>` and `<body>`, because it replaces the root layout.
 
 ## Proxy (`proxy.ts`)
 
@@ -71,7 +84,9 @@ This app runs `cacheComponents: true`. Nothing is cached unless explicitly marke
 
 - **Logging.** Server logs MUST go through the shared logger. MUST NOT log PII, tokens, or full request/response payloads.
 - **Errors.** Expected failures return typed results. Unexpected failures throw to the nearest `error.tsx`. MUST NOT catch-and-ignore.
-- **Env.** Access env through one validated config module, parsed with Zod at startup. MUST NOT scatter raw `process.env` reads.
+- **Env.** All env MUST be read through two Zod-validated modules: `config/env.server.ts` for server variables and `config/env.client.ts` for `NEXT_PUBLIC_` variables. MUST NOT scatter raw `process.env` reads.
+- **Server env.** `config/env.server.ts` MUST start with `import "server-only"`, so importing it from a Client Component fails the build.
+- **Client env.** `config/env.client.ts` MUST reference each variable statically (`process.env.NEXT_PUBLIC_X`). Next.js inlines only static references; `schema.parse(process.env)` sees no variables in a client bundle.
 
 ## Sample folder structure
 
@@ -80,7 +95,8 @@ View layer by feature, data layer by domain.
 ```
 app/
   layout.tsx                 # root: metadataBase, title template, OG defaults
-  error.tsx                  # global error boundary (client)
+  error.tsx                  # root-segment error boundary (client)
+  global-error.tsx           # catches root layout errors; own <html>/<body> (client)
   not-found.tsx              # global 404
   (app)/                     # authed shell
     layout.tsx
@@ -113,11 +129,13 @@ domains/                     # DATA layer, grouped by domain
 shared/                      # cross-feature primitives only
   components/
     ui/                      # registry components
+    layout/                  # structural shells (headers, sidebars, page frames)
   lib/
 
 config/
-  env.ts                     # Zod-validated env
+  env.server.ts              # server-only, Zod-validated server env
+  env.client.ts              # Zod-validated NEXT_PUBLIC_ env, static references
 
 proxy.ts                     # network boundary (Node runtime)
-next.config.ts               # cacheComponents: true
+next.config.ts               # cacheComponents: true, partialPrefetching: true
 ```

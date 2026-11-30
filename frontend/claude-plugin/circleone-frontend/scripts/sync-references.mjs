@@ -43,20 +43,24 @@ const rulesDest = join(skillRoot, "rules");
 const CHECK = "✅";
 const CROSS = "❌";
 
-// What to bundle. Excluded on purpose: tooling/ (editor + lint setup doesn't
-// change how code is written; lint enforces itself), README.md (SKILL.md is
-// the router), temp-front.md (authoring notes). New files inside included
-// directories are picked up automatically; new top-level files must be listed
-// here AND added to the routing table in SKILL.md.
+// What to bundle. Excluded on purpose: README.md and AI-PLUGIN-SETUP.md
+// (SKILL.md is the router) and audits/ (review history, not rules). New files
+// inside included directories are picked up automatically; new top-level files
+// must be listed here. Every bundled file needs a row in SKILL.md's routing table.
 const include = [
   "conventions.md",
   "accessibility.md",
   "performance.md",
   "security.md",
-  "testing.md", // not written yet; copied automatically once it exists
+  "testing.md",
   "architecture",
   "code",
+  "tooling",
 ];
+
+// Digests longer than this get a contents list under the header, so an agent
+// previewing the top of the file sees its structure.
+const TOC_MIN_LINES = 100;
 
 // --- helpers ---------------------------------------------------------------
 
@@ -83,6 +87,16 @@ function digest(markdown) {
   }
   if (fence !== null) out.push(fence.join("\n")); // unclosed fence: keep as-is
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/** Contents list of the `##` sections, only for long digests. */
+function toc(body) {
+  if (body.split("\n").length <= TOC_MIN_LINES) return "";
+  const sections = body
+    .split("\n")
+    .filter((line) => line.startsWith("## "))
+    .map((line) => line.slice(3).trim());
+  return "> Contents: " + sections.join(" · ") + "\n\n";
 }
 
 function* mdFiles(root, prefix = "") {
@@ -130,9 +144,10 @@ for (const rel of mdFiles(refDest)) {
     "rule is ambiguous or you need to see the correct/incorrect pattern, " +
     "read the full file: " + fullPath + "\n\n";
   const src = readFileSync(join(refDest, rel), "utf8");
+  const body = digest(src);
   const outPath = join(rulesDest, rel);
   mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, header + digest(src));
+  writeFileSync(outPath, header + toc(body) + body);
   digested++;
 }
 

@@ -1,5 +1,7 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/code/styling.md
 
+> Contents: Tailwind only · Class order · Registry first · Variants: `cva` · Arbitrary values · `!important` · Theme tokens · Dark mode · Spacing and layout ownership · Passing classes to shared components · Responsive · Layering (z-index) · Consistency across the team
+
 # Styling
 
 Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui registry. Stack C uses NativeWind on Tailwind 3 with the native registry. Its differences are under `### Stack C` subheadings, and the Tailwind v4-only syntax in this file (`@import "tailwindcss"`, `@theme`, `@custom-variant`) does not apply to it. Read [`../conventions.md`](../conventions.md) first. Class-sort config lives in [`../tooling/lint-format.md`](../tooling/lint-format.md).
@@ -7,7 +9,7 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 ## Tailwind only
 
 - Styling MUST be Tailwind utilities. MUST NOT use CSS modules, styled-components, Sass, or standalone `.css` files, except the single global stylesheet that holds tokens and the base layer.
-- MUST NOT use inline `style={{}}` except for a genuinely dynamic value that cannot be a class (a computed transform, a CSS variable set from JS).
+- MUST NOT use inline `style={{}}` except for a genuinely dynamic value that cannot be a class (a computed transform, a CSS variable set from JS), or the React Aria layer pin in [Layering (z-index)](#layering-z-index).
 
 ### Stack C
 
@@ -21,7 +23,7 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 - Tokens MUST be defined once as CSS variables in `global.css` (`:root` for light, `.dark:root` for dark) and mapped once in `tailwind.config.js` `theme.extend`.
 - Colors needed in JS (icon colors, gradients, native props) MUST come from the generated theme object for the current color scheme. MUST NOT use hex literals.
 - Press feedback MUST use the `active:` / `group-active:` variants. MUST NOT use `pressed` render props for styling.
-- Responsive breakpoints apply only to tablet layouts.
+- Responsive breakpoints SHOULD be used only for tablet layouts.
 
 ## Class order
 
@@ -30,7 +32,7 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 
 ## Registry first
 
-- Reach for a registry component before writing ad-hoc Tailwind. Ad-hoc utilities are for layout and one-off spacing, not for re-creating something the registry already provides.
+- UI that the registry already provides MUST come from the registry. MUST NOT re-create it with ad-hoc utilities; those are for layout and one-off spacing.
 
 ## Variants: `cva`
 
@@ -44,12 +46,12 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 ## `!important`
 
 - MUST NOT use the `!` important modifier or `!important`, except: (a) overriding inline styles injected by a third-party script you do not control, or (b) a documented print-stylesheet override.
-- Each permitted use MUST carry an exception comment (see [`../conventions.md`](../conventions.md)).
+- Each permitted use MUST carry an `EXCEPTION(styling)` comment that names the carve-out (see [`../conventions.md`](../conventions.md)).
 
 ## Theme tokens
 
 - Color, radius, and shadow MUST come from semantic CSS-variable tokens (`bg-background`, `text-foreground`, `border-border`, `text-muted-foreground`, `ring-ring`). MUST NOT use Tailwind's raw palette (`bg-zinc-900`, `text-gray-500`) in app code.
-- Tokens are defined once in the global stylesheet via `:root` / `.dark` plus `@theme inline`. MUST NOT declare color anywhere else.
+- Tokens MUST be defined once in the global stylesheet via `:root` / `.dark` plus `@theme inline`. MUST NOT declare color anywhere else.
 
 ## Dark mode
 
@@ -61,8 +63,8 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 A component never reaches outside its own box. This is what makes a component safe to drop into any layout.
 
 - A component MUST NOT set its own outer margin. Spacing between siblings is owned by the parent.
-- Prefer `gap` on a flex or grid parent over margins for spacing between children. MUST NOT use `space-x`/`space-y` or per-child margins where `gap` works.
-- When margin is unavoidable, use the top side only (`mt`). MUST NOT use `mb`. One direction means spacing never doubles or collapses unpredictably between two components that each set their own.
+- Spacing between children SHOULD use `gap` on a flex or grid parent. MUST NOT use `space-x`/`space-y` or per-child margins where `gap` works.
+- When margin is unavoidable, it MUST use the top side only (`mt`). MUST NOT use `mb`. One direction means spacing never doubles or collapses unpredictably between two components that each set their own.
 - Spacing MUST make grouping unambiguous: the gap between groups MUST be larger than the gap within a group. Equal spacing everywhere reads as one flat list and hides the structure.
 
 ## Passing classes to shared components
@@ -78,7 +80,7 @@ A component never reaches outside its own box. This is what makes a component sa
 
 ## Layering (z-index)
 
-One principle drives everything here: **portals do the stacking; `z-index` only orders in-page chrome.** Whichever primitive library the registry resolves to (Radix, Base UI, React Aria), floating surfaces are portaled to the end of `<body>` and stack by DOM order — Radix, Base UI, and React Aria set no z-index at all, and shadcn's registry adds a uniform defensive `z-50`. The scale below is library-agnostic and survives a registry swap.
+One principle drives everything here: **portals do the stacking; `z-index` only orders in-page chrome.** Whichever primitive library the registry resolves to (Radix, Base UI, React Aria), floating surfaces are portaled to the end of `<body>` and stack by DOM order. Radix and Base UI set no z-index, and shadcn's registry adds a uniform defensive `z-50`. React Aria is the exception: its overlay positioning sets an inline `zIndex: 100000`, above the Toast layer (rule below). The scale below is library-agnostic and survives a registry swap.
 
 - The app root MUST create its own stacking context with `isolation: isolate` (the `isolate` utility on the root layout wrapper in Stack A, on the `#root` wrapper in Stack B). Portals render after that wrapper, so no in-page z-index — however large — can ever cover a portaled surface.
 - Every `z-index` MUST be a layer from the table below. MUST NOT use arbitrary `z-[...]` or a number outside the table. A missing layer is added to this table first, never inlined.
@@ -98,15 +100,17 @@ Rules that keep the table honest:
 
 - All portaled surfaces share the single Popup layer. MUST NOT raise one popup above another with z-index (tooltip above dialog, select above sheet): ordering between portaled surfaces comes from portal order in the DOM — a tooltip opened from inside a dialog is appended after it and stacks above it automatically. If a portaled surface renders behind another, the bug is portal order or a missing portal, never a too-small z-index.
 - Registry `ui/` components already carry their layer. MUST NOT edit the z-index inside a registry component to fix a feature-level stacking problem.
-- Feature code SHOULD NOT need anything above Fixed (`z-30`); floating UI comes from the registry, which already owns Popup. Mount `<Toaster />` last in the root layout so DOM order backs up its layer.
-- z-index only competes inside one stacking context. When an element "won't come to the front", first look for an ancestor that creates a stacking context (`transform`, `filter`, `opacity`, `will-change`, `isolate`) and fix that; raising the number is treating the symptom.
+- On a React Aria base, each registry overlay component MUST pin `style={{ zIndex: 50 }}` to put itself on the Popup layer. A class cannot override React Aria's inline `zIndex: 100000`.
+- Feature code SHOULD NOT need anything above Fixed (`z-30`); floating UI comes from the registry, which already owns Popup.
+- `<Toaster />` SHOULD be mounted last in the root layout, so DOM order backs up its layer.
+- z-index only competes inside one stacking context. When an element "won't come to the front", the ancestor that creates a stacking context (`transform`, `filter`, `opacity`, `will-change`, `isolate`) SHOULD be found and fixed first; raising the number is treating the symptom.
 - A third-party embed that injects its own huge z-index MUST be caged in a wrapper with `isolate` plus a layer from the table so its internal values cannot escape the wrapper. MUST NOT be out-escalated (the `!important` section covers the inline-style exception).
 
 ### Stack C (React Native)
 
 - RN has no page-global stacking: `zIndex` only orders siblings within the same parent, so the web table does not transfer. Floating UI MUST render through a portal/host mounted at the app root (the portal or modal component the UI library provides) and stacks by mount order, exactly like web portals.
 - Keep sibling-local `zIndex` values small (0–10) with the same semantic intent (raised, sticky header, overlay). MUST NOT use magic values like `9999`.
-- On Android, `elevation` participates in stacking and drawing order; when `zIndex` is set on Android-visible views, set `elevation` alongside it.
+- On Android, `elevation` participates in stacking and drawing order. When `zIndex` is set on Android-visible views, `elevation` SHOULD be set alongside it.
 
 ## Consistency across the team
 
@@ -114,7 +118,6 @@ These keep shared code predictable so any developer can read and extend another'
 
 - Square elements MUST use `size-*`, not an `h-*`/`w-*` pair.
 - A container MUST use one spacing mechanism. MUST NOT mix `gap` with sibling margins in the same parent.
-- `z-index` MUST come from the layer table in [Layering (z-index)](#layering-z-index). MUST NOT use arbitrary `z-[...]`. If you need a layer the table lacks, add it to the table, do not inline it.
 - Font size MUST come from the type scale (`text-sm`, `text-base`, `text-lg`, ...). MUST NOT use an arbitrary `text-[17px]`. If a step is missing, add it to the scale, do not inline it.
 - A utility cluster repeated three or more times MUST be promoted to a registry component or a `cva` variant. MUST NOT copy-paste the same class string across files.
 - Breakpoints are the Tailwind default set. MUST NOT introduce ad-hoc custom breakpoints in a single component.

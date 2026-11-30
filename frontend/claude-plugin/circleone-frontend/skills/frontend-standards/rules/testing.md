@@ -1,5 +1,7 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../references/testing.md
 
+> Contents: Critical flows · What MUST be tested · What MUST NOT be tested · Writing tests from expected behavior · Tests as the agent harness · Runner and libraries · File location and naming · Mocking policy · Coverage · Flaky tests · End-to-end · Storybook (Stacks A and B) · Stack notes · CI gates
+
 # Testing
 
 Applies to all three stacks. Read [`conventions.md`](./conventions.md) first. The runner and libraries differ per stack: see [Runner and libraries](#runner-and-libraries) and [Stack notes](#stack-notes).
@@ -109,7 +111,9 @@ Accessible queries double as an accessibility check: if `getByRole` can't find y
 
 ## File location and naming
 
-- Tests MUST be co-located with the source file as `<name>.test.ts` / `<name>.test.tsx`. MUST NOT use `__tests__/` directories or a separate test tree.
+- Tests MUST live next to the code they test: either as `<name>.test.ts` / `<name>.test.tsx` beside the source file, or in a `__tests__/` folder in the same directory.
+- Unit and integration tests MUST NOT live in a separate top-level test tree.
+- Shared test setup and helpers (MSW handlers, render wrappers) MAY live in a top-level `tests/` folder.
 - `describe` MUST name the unit under test exactly (function, hook, or component name).
 - `it` MUST state observable behavior in plain language, readable as a sentence.
 
@@ -120,7 +124,7 @@ Mock at boundaries. Everything inside the boundary runs for real.
 - Network MUST be mocked with [MSW](https://mswjs.io/) request handlers. Unit and integration tests MUST NOT hit a real network.
 - Time MUST be controlled with fake timers (`vi.useFakeTimers` / `jest.useFakeTimers`) when behavior depends on it, and restored in `afterEach`.
 - MUST NOT mock internals of the unit under test, and MUST NOT assert on internal calls that have no observable effect.
-- MUST NOT mock registry components or the unit's own child components, except heavy irrelevant ones (charts, maps, editors) — justify inline when you do.
+- MUST NOT mock registry components or the unit's own child components, except heavy irrelevant ones (charts, maps, editors). Such a mock MUST carry an `EXCEPTION(testing)` comment (see [`conventions.md`](./conventions.md)).
 
 ## Coverage
 
@@ -137,17 +141,23 @@ Mock at boundaries. Everything inside the boundary runs for real.
 ## End-to-end
 
 - End-to-end tests MUST cover the critical flows, with one happy-path spec per flow on the list. Edge cases and failure paths belong in integration tests.
-- Selectors MUST target user-facing roles, labels, and text. MUST NOT use CSS/XPath selectors coupled to markup.
 - Each spec MUST create or seed its own data. Specs MUST NOT depend on execution order or on state left by another spec.
 - E2E specs live in `e2e/` at the repository root. They test the app, not a module, so the co-location rule doesn't apply.
 
 ### Stacks A and B
 
 - End-to-end tests MUST use Playwright.
+- Selectors MUST target user-facing roles, labels, and text. MUST NOT use CSS/XPath selectors coupled to markup.
+
+The accessibility CI gate runs an automated scan inside every end-to-end spec. It is defined in [`accessibility.md`](./accessibility.md), not here.
 
 ### Stack C
 
-- Until an end-to-end tool is chosen for Stack C, each critical flow MUST be covered by a screen-level integration test that drives the whole flow through the router (`expo-router/testing-library`), with the network mocked.
+- End-to-end tests MUST use [Maestro](https://maestro.dev/). Flows are YAML files in `e2e/`.
+- Flows MUST select elements by `testID`, which Maestro matches with its `id` selector.
+- Flows MUST NOT select by visible text. The app is translated, so text is not a stable selector.
+
+The `testID` rule covers Maestro flows only. React Native Testing Library tests still query by role, label, or text first (see [Runner and libraries](#runner-and-libraries)).
 
 ## Storybook (Stacks A and B)
 
@@ -168,12 +178,12 @@ Mock at boundaries. Everything inside the boundary runs for real.
 
 ### Stack C
 
-- Files in `src/app` MUST NOT have co-located tests: Expo Router treats every file there as a route. Test the feature screen instead.
+- Test files MUST NOT live anywhere under `src/app`, including in `__tests__/` folders: Expo Router treats every file there as a route or layout. Test the feature screen instead.
 - Navigation and route guards MUST be tested with `expo-router/testing-library`.
 - Network mocks MUST use MSW's Node integration inside Jest.
 
 ## CI gates
 
 - The unit and integration suite MUST pass on every PR, run with the same one command.
-- End-to-end tests for the critical flows MUST pass before deploy to production. They SHOULD run on every PR if runtime allows.
+- End-to-end tests for the critical flows MUST pass before every production deploy (on Stack C, before every production release). They SHOULD run on every PR if runtime allows.
 - A PR that changes behavior in a MUST-be-tested area or a critical flow without touching tests SHOULD be questioned in review.

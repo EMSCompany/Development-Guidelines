@@ -25,6 +25,7 @@ On Stack A, TanStack Query is used only for data that must be fetched in the bro
 - TanStack Query MUST be v5.
 - An app MUST create one `QueryClient` and provide it once at the root.
 - `staleTime` MUST be set once as an app-wide default on the `QueryClient`. A query MAY override it with a stated reason.
+- Stack B route loaders set `staleTime: "static"` at the loader call site only (see [`../architecture/vite-react.md`](../architecture/vite-react.md)). It MUST NOT appear in a shared `queryOptions` factory.
 - Every query MUST be defined as a `queryOptions` factory in the owning domain's `queries.ts`. Components MUST NOT build `queryKey` / `queryFn` inline.
 - Query keys MUST come from one key factory per domain (`orderKeys`), and every key MUST start with the domain name.
 - Invalidation and cache writes MUST reference keys through the factory. MUST NOT retype key arrays.

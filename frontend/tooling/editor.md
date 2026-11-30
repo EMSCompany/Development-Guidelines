@@ -1,6 +1,6 @@
 # Editor
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. The standardized editor is VS Code. Editor config is a convenience layer that gives every developer the same in-loop feedback; it is not the enforcement gate. The gate is CI, defined in [`lint-format.md`](./lint-format.md).
+Applies to all three stacks. The Stack C differences (Expo Tools, the Jest extension) are marked where they apply. Read [`../conventions.md`](../conventions.md) first. The standardized editor is VS Code. Editor config is a convenience layer that gives every developer the same in-loop feedback; it is not the enforcement gate. The gate is CI, defined in [`lint-format.md`](./lint-format.md).
 
 ## Required extensions
 
@@ -11,7 +11,7 @@ Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. The
 - The repository MUST commit a `.vscode/extensions.json` that recommends them, so a new clone prompts the install.
 
 ```jsonc
-// ✅ .vscode/extensions.json: committed, prompts on first open
+// .vscode/extensions.json: committed, prompts on first open
 {
   "recommendations": [
     "dbaeumer.vscode-eslint",
@@ -21,23 +21,28 @@ Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. The
 }
 ```
 
+### Stack C
+
+- `.vscode/extensions.json` MUST also recommend Expo Tools (`expo.vscode-expo-tools`).
+
 ## Recommended extensions
 
 - These SHOULD be installed. They surface problems earlier but change nothing CI checks.
   - Error Lens (`usernamehw.errorlens`)
   - Pretty TypeScript Errors (`yoavbls.pretty-ts-errors`)
-  - Vitest (`vitest.explorer`)
+  - The test runner's extension: Vitest (`vitest.explorer`) on Stacks A and B, Jest (`Orta.vscode-jest`) on Stack C
 - Any other extension MAY be installed for personal use.
 - A personal extension MUST NOT change shared formatting or lint behavior (no alternate formatter, no auto-import reorderer that fights Prettier). If an extension rewrites code on save, it MUST agree with the committed config.
 
 ## `.vscode/settings.json`
 
 - The repository MUST commit this block. It makes save apply Prettier and ESLint fixes the same way CI verifies them.
-- Format on save MUST be on, Prettier MUST be the default formatter, and ESLint MUST run as a fix-on-save code action.
+- Format on save MUST be on, with Prettier as the default formatter.
+- ESLint MUST run as a fix-on-save code action.
 - The workspace TypeScript SDK MUST be used so editor errors match the repo's `tsc`, not the editor's bundled version.
 
 ```jsonc
-// ✅ .vscode/settings.json: committed
+// .vscode/settings.json: committed
 {
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",
@@ -75,7 +80,7 @@ Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. The
 - Settings here MUST agree with Prettier. The two MUST NOT specify conflicting indent or line-ending rules.
 
 ```ini
-# ✅ .editorconfig, committed at the repository root
+# .editorconfig, committed at the repository root
 root = true
 
 [*]
@@ -98,7 +103,7 @@ trim_trailing_whitespace = false
 - Developers MUST NOT rely on `core.autocrlf` for correctness. It is per-machine and unset on a fresh clone; `.gitattributes` is committed and binds everyone.
 
 ```gitattributes
-# ✅ .gitattributes, committed at the repository root
+# .gitattributes, committed at the repository root
 * text=auto eol=lf
 *.png binary
 *.jpg binary

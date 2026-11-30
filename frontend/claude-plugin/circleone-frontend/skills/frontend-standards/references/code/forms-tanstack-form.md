@@ -6,7 +6,8 @@ Library-specific wiring for new projects on TanStack Form. The library selection
 
 - The form instance MUST be created with `useForm`, with `validationLogic: revalidateLogic(…)` and the Zod schema under `validators.onDynamic`.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
-- The schema is the same one used on the server (see [`forms.md`](./forms.md)).
+
+On Stack A, this is the same schema the server uses (see [`forms.md`](./forms.md)).
 
 ```tsx
 import { revalidateLogic, useForm } from "@tanstack/react-form";
@@ -57,6 +58,7 @@ useForm({
   name="title"
   children={(field) => {
     const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+    const errorId = `${field.name}-error`;
     return (
       <Field data-invalid={isInvalid}>
         <FieldLabel htmlFor={field.name}>Title</FieldLabel>
@@ -67,8 +69,11 @@ useForm({
           onBlur={field.handleBlur}
           onChange={(e) => field.handleChange(e.target.value)}
           aria-invalid={isInvalid}
+          aria-describedby={isInvalid ? errorId : undefined}
         />
-        {isInvalid && <FieldError errors={field.state.meta.errors} />}
+        {isInvalid && (
+          <FieldError id={errorId} errors={field.state.meta.errors} />
+        )}
       </Field>
     );
   }}
@@ -88,7 +93,7 @@ const [title, setTitle] = useState("");
 - Text controls MUST bind `value={field.state.value}`, `onChange={(e) => field.handleChange(e.target.value)}`, and `onBlur={field.handleBlur}`.
 
 ```tsx
-// ✅
+// ✅ isInvalid and errorId as in Fields above
 <Textarea
   id={field.name}
   name={field.name}
@@ -96,6 +101,7 @@ const [title, setTitle] = useState("");
   onBlur={field.handleBlur}
   onChange={(e) => field.handleChange(e.target.value)}
   aria-invalid={isInvalid}
+  aria-describedby={isInvalid ? errorId : undefined}
 />
 ```
 
@@ -112,7 +118,11 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
   value={field.state.value}
   onValueChange={field.handleChange}
 >
-  <SelectTrigger id={field.name} aria-invalid={isInvalid}>
+  <SelectTrigger
+    id={field.name}
+    aria-invalid={isInvalid}
+    aria-describedby={isInvalid ? errorId : undefined}
+  >
     <SelectValue placeholder="Select" />
   </SelectTrigger>
   <SelectContent>{/* items */}</SelectContent>
@@ -125,6 +135,7 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
   checked={field.state.value}
   onCheckedChange={field.handleChange}
   aria-invalid={isInvalid}
+  aria-describedby={isInvalid ? errorId : undefined}
 />
 ```
 
@@ -139,6 +150,7 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
   mode="array"
   children={(field) => {
     const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+    const errorId = `${field.name}-error`;
     return (
       <FieldSet>
         <FieldLegend variant="label">Tasks</FieldLegend>
@@ -156,11 +168,14 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
                   else field.removeValue(field.state.value.indexOf(task.id));
                 }}
                 aria-invalid={isInvalid}
+                aria-describedby={isInvalid ? errorId : undefined}
               />
             </Field>
           ))}
         </FieldGroup>
-        {isInvalid && <FieldError errors={field.state.meta.errors} />}
+        {isInvalid && (
+          <FieldError id={errorId} errors={field.state.meta.errors} />
+        )}
       </FieldSet>
     );
   }}
@@ -192,8 +207,8 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 ```
 
 ```tsx
-// ❌ Native submit without preventDefault: full page reload, handleSubmit never runs
-<form onSubmit={() => form.handleSubmit()}>
+// ❌ Native submit without preventDefault: the page reloads before the async submit finishes
+<form onSubmit={() => form.handleSubmit()}>{/* fields */}</form>
 ```
 
 ## Arrays
@@ -217,16 +232,21 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
             children={(sub) => {
               const isInvalid =
                 sub.state.meta.isTouched && !sub.state.meta.isValid;
+              const errorId = `${sub.name}-error`;
               return (
                 <Field data-invalid={isInvalid}>
                   <Input
+                    id={sub.name}
                     name={sub.name}
                     value={sub.state.value}
                     onBlur={sub.handleBlur}
                     onChange={(e) => sub.handleChange(e.target.value)}
                     aria-invalid={isInvalid}
+                    aria-describedby={isInvalid ? errorId : undefined}
                   />
-                  {isInvalid && <FieldError errors={sub.state.meta.errors} />}
+                  {isInvalid && (
+                    <FieldError id={errorId} errors={sub.state.meta.errors} />
+                  )}
                 </Field>
               );
             }}
@@ -241,25 +261,37 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 />
 ```
 
-Note on keys: array items here are keyed by index because TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. This is the one place an index key is correct. Removal uses `field.removeValue(index)`, which keeps positions and names aligned.
+- Array items MAY be keyed by index, as [`components.md`](./components.md) allows for TanStack Form arrays. TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. Removal through `field.removeValue(index)` keeps positions and names aligned.
 
 ## Server errors
 
-- Server-side validation failures MUST be surfaced on the offending field, not by toast alone. Map the server error into the field via `form.setFieldMeta`, or set a form-level error the field renders.
+- Server-side validation failures MUST be surfaced on the offending field, not by toast alone.
+- Server field errors MUST be returned from `validators.onSubmitAsync` as `{ fields: { <name>: { message } } }`. `<FieldError />` renders nothing for a plain string.
+- The reset after success MUST use the `formApi` argument: `onSubmit: ({ formApi }) => formApi.reset()`. Referencing `form` inside its own `useForm` call breaks type inference (TS7022).
 
 ```tsx
-// ✅ Server error lands on the field
-onSubmit: async ({ value }) => {
-  const result = await createBugReport(value);
-  if (!result.ok) {
-    form.setFieldMeta("title", (meta) => ({
-      ...meta,
-      errorMap: { onSubmit: result.error },
-    }));
-    return;
-  }
-  form.reset();
-};
+// ✅ Server errors land on the field as { message }; onSubmit runs only when the server accepted
+const form = useForm({
+  defaultValues: { title: "", description: "" },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: {
+    onDynamic: bugReportSchema,
+    onSubmitAsync: async ({ value }) => {
+      const result = await createBugReport(value);
+      if (result.ok) return undefined;
+      return { fields: { title: { message: result.error } } };
+    },
+  },
+  onSubmit: ({ formApi }) => formApi.reset(),
+});
+```
+
+```tsx
+// ❌ A string in errorMap renders nothing, and the whole errorMap is replaced
+form.setFieldMeta("title", (meta) => ({
+  ...meta,
+  errorMap: { onSubmit: result.error },
+}));
 ```
 
 ```tsx

@@ -8,7 +8,8 @@ Library-specific wiring for new projects on TanStack Form. The library selection
 
 - The form instance MUST be created with `useForm`, with `validationLogic: revalidateLogic(…)` and the Zod schema under `validators.onDynamic`.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
-- The schema is the same one used on the server (see [`forms.md`](./forms.md)).
+
+On Stack A, this is the same schema the server uses (see [`forms.md`](./forms.md)).
 
 ```tsx
 import { revalidateLogic, useForm } from "@tanstack/react-form";
@@ -64,11 +65,13 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 - Dynamic arrays MUST use `mode="array"` and access items by bracket-notation field names (`emails[${index}].address`).
 - Add and remove MUST go through `field.pushValue` and `field.removeValue`. MUST NOT splice `field.state.value` directly.
 
-Note on keys: array items here are keyed by index because TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. This is the one place an index key is correct. Removal uses `field.removeValue(index)`, which keeps positions and names aligned.
+- Array items MAY be keyed by index, as [`components.md`](./components.md) allows for TanStack Form arrays. TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. Removal through `field.removeValue(index)` keeps positions and names aligned.
 
 ## Server errors
 
-- Server-side validation failures MUST be surfaced on the offending field, not by toast alone. Map the server error into the field via `form.setFieldMeta`, or set a form-level error the field renders.
+- Server-side validation failures MUST be surfaced on the offending field, not by toast alone.
+- Server field errors MUST be returned from `validators.onSubmitAsync` as `{ fields: { <name>: { message } } }`. `<FieldError />` renders nothing for a plain string.
+- The reset after success MUST use the `formApi` argument: `onSubmit: ({ formApi }) => formApi.reset()`. Referencing `form` inside its own `useForm` call breaks type inference (TS7022).
 
 ## React Native wiring
 

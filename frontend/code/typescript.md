@@ -33,10 +33,15 @@ These compiler options MUST be set. A project MUST NOT relax them locally withou
 
 - `exactOptionalPropertyTypes` SHOULD be enabled. Disable per project only when third-party types make it impractical, documented per the exception process.
 
+### Stack C
+
+- `tsconfig.json` MUST extend `expo/tsconfig.base` and set the required flags above on top of it.
+- `include` MUST keep the entries Expo adds for typed routes: `expo-env.d.ts` and the hidden `.expo` directory. Expo's docs mark them as required.
+
 ## `type` vs `interface`
 
-- Use `type` by default for object shapes, unions, and aliases.
-- Reach for `interface` only when you need declaration merging or a cleaner `extends` chain across many shapes.
+- Object shapes, unions, and aliases SHOULD use `type`.
+- `interface` SHOULD NOT be used except for declaration merging or a cleaner `extends` chain across many shapes.
 
 ```ts
 // ✅ type by default
@@ -63,11 +68,13 @@ interface User {
 ## `any`
 
 - MUST NOT use `any`.
-- Where a third-party gap forces it, MUST isolate it behind a typed wrapper and MUST annotate with a justified `eslint-disable-next-line`.
+- Carve-out: where a third-party gap forces it, the `any` MUST be isolated behind a typed wrapper.
+- Its `eslint-disable-next-line` MUST carry an `EXCEPTION(typescript)` comment directly above it, naming this carve-out (see [`../conventions.md`](../conventions.md)).
 
 ```ts
-// ✅ Isolated, justified, returns a real type
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- vendor SDK ships no types
+// ✅ Isolated behind a typed wrapper, carve-out marked, returns a real type
+// EXCEPTION(typescript): vendor SDK ships no types; isolated behind this typed wrapper. PR #318.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function parseVendorPayload(raw: any): User {
   return userSchema.parse(raw);
 }
@@ -146,13 +153,16 @@ const el = document.querySelector(".x")!; // throws at runtime if absent
 
 - MUST NOT use `as` to force-fit unrelated types or bypass a real type error.
 - MUST NOT use the `as unknown as T` double assertion.
-- `as const` is encouraged. `as` to narrow `unknown` is allowed only after a runtime check.
+- `as const` MAY be used anywhere; it narrows without lying to the compiler.
+- An `as` that narrows MUST follow a runtime check that proves the narrower type. A type predicate or a Zod parse SHOULD be preferred, because it narrows without `as`.
 
 ```ts
-// ✅ as const, and a checked narrow
-const config = { mode: "dark" } as const;
-if (typeof value === "string") {
-  const s = value as string; // redundant but harmless; prefer letting inference work
+// ✅ as const, and a type predicate instead of a cast
+const ORDER_STATUSES = ["open", "closed"] as const;
+type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+function isOrderStatus(value: string): value is OrderStatus {
+  return ORDER_STATUSES.some((status) => status === value);
 }
 ```
 

@@ -19,7 +19,7 @@ The team's lint rules are one baseline that every repository reproduces in its o
 - A baseline plugin that doesn't yet list ESLint 10 in its peer range (today `eslint-plugin-jsx-a11y`, `eslint-plugin-react`, `eslint-plugin-import`) MUST be installed with a package-manager peer override. The override MUST carry a comment linking the upstream issue.
 - CI MUST lint a committed fixture with one known accessibility violation, and MUST fail if ESLint doesn't report it. This proves the accessibility rules still run under the override.
 - A repository MAY add rules for stack-specific concerns.
-- A repository MUST NOT relax or delete a baseline rule to make local code pass; that is an exception and goes through the process in [`../conventions.md`](../conventions.md).
+- A repository MUST NOT relax or delete a baseline rule to make local code pass. To change the baseline, open an issue (see [`../conventions.md`](../conventions.md)).
 
 ```ts
 // ✅ eslint.config.ts: the baseline plus the stack's additions (Stack A shown)
@@ -77,11 +77,11 @@ A rule in this list MUST NOT be weakened in a repo config. If a rule is wrong, c
 ## Prettier
 
 - Prettier MUST be the only formatter. Code style (quotes, spacing, semicolons, line width) MUST NOT be argued in review; the formatter decides.
-- The config MUST be committed and identical across both stacks. `prettier-plugin-tailwindcss` MUST be listed last in `plugins` so it runs after any other plugin.
+- The config MUST be committed and identical across all three stacks. `prettier-plugin-tailwindcss` MUST be listed last in `plugins` so it runs after any other plugin.
 - `tailwindFunctions` MUST list `cn` and `cva` so classes inside them sort too. This MUST match what [`../code/styling.md`](../code/styling.md) requires.
 
 ```js
-// ✅ prettier.config.js, committed and shared by both stacks
+// prettier.config.js, committed and identical in every repository
 /** @type {import("prettier").Config} */
 export default {
   semi: true,
@@ -128,32 +128,60 @@ export default {
 
 ## CI checks that block merges
 
-- CI is the authoritative gate. These checks MUST run on every PR and MUST block merge on failure. CI MUST install with `npm ci` against the committed lockfile (see [`../security.md`](../security.md)).
+CI is the authoritative gate.
+
+- The lint, format, and type checks below MUST run on every PR and MUST block merge on failure.
+- CI MUST install with `pnpm install --frozen-lockfile` from the committed lockfile (see [`../security.md`](../security.md)).
 - Lint MUST run with zero tolerance for warnings: `eslint . --max-warnings=0`. A warning is a failure. This is what "lint passes with zero warnings" in the definition of done refers to (see [`../conventions.md`](../conventions.md)).
 - Format MUST be verified, not applied, in CI: `prettier --check .`. A formatting drift blocks merge.
 - Type check MUST pass with no new errors: `tsc --noEmit`. A new `// @ts-expect-error` without a linked issue MUST NOT merge.
 
 ```bash
 # ✅ The merge-blocking lint/format/type gate
-npm ci
-npx eslint . --max-warnings=0
-npx prettier --check .
-npx tsc --noEmit
+pnpm install --frozen-lockfile
+pnpm exec eslint . --max-warnings=0
+pnpm exec prettier --check .
+pnpm exec tsc --noEmit
 ```
 
-- The performance, accessibility, and security gates are separate CI jobs owned by [`../performance.md`](../performance.md), [`../accessibility.md`](../accessibility.md), and [`../security.md`](../security.md). They block merge on the same PR. This file owns only lint, format, and type check.
+### Stack C
+
+- CI MUST generate Expo's types with `pnpm exec expo customize tsconfig.json` before `tsc --noEmit`. The generated types (`expo-env.d.ts`, typed routes) are git-ignored, so a fresh CI checkout doesn't have them.
+
+Stack C CI also runs `expo-doctor`. That rule is owned by [`../architecture/expo-react-native.md`](../architecture/expo-react-native.md).
+
+### Gates owned elsewhere
+
+The performance, accessibility, and security gates are separate CI jobs on the same PR. Each is defined only in its owning file, and this file does not restate them:
+
+- performance: the budget checks, in [`../performance.md`](../performance.md);
+- accessibility: the automated scan in end-to-end specs (Stacks A and B), in [`../accessibility.md`](../accessibility.md);
+- security: the dependency audit, in [`../security.md`](../security.md).
+
+This file owns only lint, format, and type check.
 
 ## Disabling a rule inline
 
-- An inline disable is allowed only for a single line, with the specific rule named, and a reason on the same or preceding line. A bare `eslint-disable` MUST NOT appear.
-- A whole-file disable (`/* eslint-disable */` at the top) MUST NOT be used. Disable the one line that needs it.
-- A `jsx-a11y` rule or a security-related rule MUST NOT be disabled without an accepted exception comment in the shape defined in [`../conventions.md`](../conventions.md). These are precedence floors.
+When a rule can be disabled at all, and which exception comment the disable carries, is defined in [`../conventions.md`](../conventions.md#inline-lint-disables). This section covers only the mechanics.
 
-```tsx
-// ✅ Single line, named rule, justified
-// SHOULD-EXCEPTION(performance): measured hot path, see PR #318.
-// eslint-disable-next-line react-hooks/exhaustive-deps
-useEffect(() => sync(), []);
+- An inline disable MUST cover a single line and name the specific rule. A bare `eslint-disable` MUST NOT appear.
+- The `EXCEPTION(...)` or `SHOULD-EXCEPTION(...)` comment MUST sit directly above the disable.
+- A whole-file disable (`/* eslint-disable */` at the top) MUST NOT be used. Disable the one line that needs it.
+- `jsx-a11y` and security-related rules are precedence floors. They MUST NOT be disabled except for a carve-out that [`../accessibility.md`](../accessibility.md) or [`../security.md`](../security.md) grants.
+
+```ts
+// ✅ Carve-out granted by typescript.md (third-party gap): single line, named rule, EXCEPTION comment
+// EXCEPTION(typescript): vendor SDK ships no types; isolated behind this typed wrapper. PR #318.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseVendorPayload(raw: any): User {
+  return userSchema.parse(raw);
+}
+```
+
+```ts
+// ❌ No carve-out applies (the type is ours to write), so a reason does not make the disable legal
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- will type it later
+const draft: any = loadDraft();
 ```
 
 ```tsx

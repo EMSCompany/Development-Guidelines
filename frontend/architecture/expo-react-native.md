@@ -16,7 +16,8 @@ The view layer is organized by feature. The data layer is organized by domain. R
 ## Expo Router
 
 - Routing MUST be file-based via files in `src/app/`. MUST NOT register screens by hand with bare React Navigation navigators; layouts (`_layout.tsx`) own Stack/Tabs configuration.
-- Typed routes MUST be enabled (`experiments.typedRoutes: true` in app config). Navigation MUST use the typed `Link` / `router` APIs. MUST NOT build route strings by hand.
+- Typed routes MUST be enabled (`experiments.typedRoutes: true` in app config).
+- Navigation MUST use the typed `Link` / `router` APIs. MUST NOT build route strings by hand.
 - Route params arrive as strings. Dynamic-route params and search params MUST be validated with a Zod schema before use. MUST NOT pass a raw `useLocalSearchParams()` value into a domain call.
 - Route groups `(group)` are for sharing or splitting layouts only. A route group MUST NOT change the public path.
 - Every navigator level that can miss MUST be covered by a `+not-found.tsx`; the root layout MUST provide an error boundary.
@@ -42,6 +43,41 @@ export default function OrderRoute() {
   useEffect(() => {
     fetch(`${API}/orders/${id}`).then((r) => r.json()).then(setOrder);
   }, [id]);
+}
+```
+
+## Route protection
+
+- Authenticated route groups MUST be gated with Expo Router's `Stack.Protected` (or `Tabs.Protected`), with the `guard` derived from session state.
+- Route protection is UX only. The backend MUST still authorize every request.
+
+```tsx
+// ✅ Groups gated declaratively; a deep link to a protected route redirects, and sign-out clears its history
+// src/app/_layout.tsx
+import { Stack } from "expo-router";
+import { useSession } from "@/domains/auth/use-session";
+
+export default function RootLayout() {
+  const { isSignedIn } = useSession();
+  return (
+    <Stack>
+      <Stack.Protected guard={isSignedIn}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!isSignedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+```
+
+```tsx
+// ❌ Per-screen redirect: every screen repeats it, and any screen without it is reachable by deep link
+export default function OrdersRoute() {
+  const { isSignedIn } = useSession();
+  if (!isSignedIn) return <Redirect href="/sign-in" />;
+  return <OrderList />;
 }
 ```
 
@@ -101,7 +137,8 @@ useQuery({ queryKey: ["data", id], queryFn: () => fetch(url).then((r) => r.json(
 
 - Only variables prefixed `EXPO_PUBLIC_` are inlined into client code. MUST NOT expect a non-`EXPO_PUBLIC_` variable to exist at runtime.
 - MUST NOT put secrets in any `EXPO_PUBLIC_` variable. Everything with the prefix ships in the app binary and is extractable (see [`../security.md`](../security.md)). Secrets belong on the backend.
-- Env MUST be read through one validated module, parsed with Zod at startup. MUST NOT scatter raw `process.env` reads. References MUST be static (`process.env.EXPO_PUBLIC_X`) — the bundler inlines them at build time, so dynamic access returns `undefined`.
+- Env MUST be read through one validated module, parsed with Zod at startup. MUST NOT scatter raw `process.env` reads.
+- References MUST be static (`process.env.EXPO_PUBLIC_X`). The bundler inlines them at build time, so dynamic access returns `undefined`.
 
 ```ts
 // ✅ One validated entry point; static references so the bundler can inline
@@ -129,8 +166,15 @@ This stack uses Continuous Native Generation: the `android/` and `ios/` director
 
 - `android/` and `ios/` MUST NOT be committed and MUST NOT be edited by hand. Regenerate with `npx expo prebuild`.
 - Native configuration (name, scheme, icons, permissions, plugins) MUST live in `app.json` / `app.config.ts`. Native customization beyond that MUST go through config plugins.
-- Builds and store submissions MUST go through EAS with profiles defined in `eas.json` (`development`, `preview`, `production`).
 - Native modules MUST come from the Expo SDK or config-plugin-compatible libraries. Adding a library that requires manually editing native projects is a change to these standards, not a per-PR exception.
+- MUST NOT add a library that supports only the Legacy Architecture. The New Architecture is mandatory from SDK 55.
+
+## Dependencies and SDK upgrades
+
+- Native dependencies (libraries with native code) MUST be installed with `npx expo install`, which picks the version matching the SDK.
+- SDK upgrades MUST run `npx expo install --fix` to realign every SDK-pinned dependency.
+- CI MUST run `npx expo-doctor`.
+- Development MUST use a development build (`expo-dev-client`), not Expo Go.
 
 ## Forbidden patterns
 
@@ -148,12 +192,12 @@ View layer by feature, data layer by domain, routes owned by Expo Router.
 ```
 src/
   app/                       # Expo Router routes ONLY (thin)
-    _layout.tsx              # root: QueryClientProvider, theme, error boundary
+    _layout.tsx              # root: QueryClientProvider, theme, error boundary, Stack.Protected groups
     +not-found.tsx
-    (auth)/                  # unauthenticated group, own layout
+    (auth)/                  # unauthenticated group, own layout; guard: signed out
       _layout.tsx
       sign-in.tsx
-    (tabs)/                  # authed tab shell
+    (tabs)/                  # authed tab shell; guard: signed in
       _layout.tsx            # Tabs config
       index.tsx              # home tab
       orders/
@@ -177,6 +221,7 @@ src/
   shared/                    # cross-feature primitives only
     components/
       ui/                    # design-system primitives (RN components)
+      layout/                # structural shells (headers, screen frames)
     lib/
       query-client.ts        # QueryClient + NetInfo/AppState manager wiring
 
@@ -185,6 +230,6 @@ src/
 
 assets/                      # icons, splash, fonts
 app.config.ts                # app config, typedRoutes, config plugins
-eas.json                     # EAS build profiles
+eas.json                     # optional: EAS build profiles, only if the project uses EAS
                              # android/ and ios/ are generated — never committed
 ```

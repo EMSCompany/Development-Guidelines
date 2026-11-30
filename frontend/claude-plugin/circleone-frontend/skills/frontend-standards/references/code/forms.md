@@ -58,7 +58,7 @@ const bugReportSchema = z.object({
 - MUST NOT use the legacy shadcn form pattern: `<Form />`, `<FormField />`, `<FormItem />`, `<FormControl />`, `<FormMessage />`.
 
 ```tsx
-// ❌ Legacy pattern, removed from the registry
+// ❌ Legacy pattern, not part of our registry
 <FormField
   control={form.control}
   name="title"
@@ -79,23 +79,33 @@ const bugReportSchema = z.object({
 
 ## Error contract
 
-A field in an invalid state MUST express it in all three places. Missing any one is a defect.
+A field in an invalid state MUST express it in all four places. Missing any one is a defect. The accessibility side of this contract is owned by [`../accessibility.md`](../accessibility.md).
 
 1. `data-invalid` on the `<Field />`.
 2. `aria-invalid` on the control (`<Input />`, `<SelectTrigger />`, `<Checkbox />`, etc.).
-3. `<FieldError />` rendered with the field's errors.
+3. `aria-describedby` on the control, pointing at the `<FieldError />` element's `id`.
+4. `<FieldError />` rendered with the field's errors and that `id`.
+
+The examples derive the error element's id from the field name: `` `${field.name}-error` ``, called `errorId` in the library guides.
 
 ```tsx
-// ✅ All three present (RHF shown; TanStack derives isInvalid differently, same contract)
+// ✅ All four present (RHF shown; TanStack derives isInvalid differently, same contract)
 <Field data-invalid={fieldState.invalid}>
   <FieldLabel htmlFor={field.name}>Email</FieldLabel>
-  <Input {...field} id={field.name} aria-invalid={fieldState.invalid} />
-  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+  <Input
+    {...field}
+    id={field.name}
+    aria-invalid={fieldState.invalid}
+    aria-describedby={fieldState.invalid ? `${field.name}-error` : undefined}
+  />
+  {fieldState.invalid && (
+    <FieldError id={`${field.name}-error`} errors={[fieldState.error]} />
+  )}
 </Field>
 ```
 
 ```tsx
-// ❌ Visual error only; data-invalid and aria-invalid missing, so assistive tech sees nothing
+// ❌ Visual error only; no data-invalid, aria-invalid, or aria-describedby, so assistive tech sees nothing
 <Field>
   <FieldLabel htmlFor={field.name}>Email</FieldLabel>
   <Input {...field} id={field.name} />
@@ -115,18 +125,22 @@ Native views have no DOM attributes. An invalid field MUST instead:
 
 - Validation messages MUST live in the Zod schema. MUST NOT duplicate or rewrite a message in JSX.
 
+With i18n, the schema message is a translation key, translated at render time (see [`i18n.md`](./i18n.md)).
+
 ```ts
 // ✅ Message defined once, in the schema
-title: z.string().min(5, "Title must be at least 5 characters.");
+const bugReportSchema = z.object({
+  title: z.string().min(5, "Title must be at least 5 characters."),
+});
 ```
 
 ```tsx
 // ❌ Message duplicated in markup; the two will diverge
-{
-  fieldState.invalid && (
-    <FieldError errors={["Title must be at least 5 characters."]} />
-  );
-}
+<>
+  {fieldState.invalid && (
+    <FieldError>Title must be at least 5 characters.</FieldError>
+  )}
+</>
 ```
 
 ## Default values
@@ -135,14 +149,12 @@ title: z.string().min(5, "Title must be at least 5 characters.");
 
 ```ts
 // ✅ Every field has an initial value
-defaultValues: { title: "", description: "", priority: "medium" }
+useForm({ defaultValues: { title: "", description: "", priority: "medium" } });
 ```
 
 ```ts
 // ❌ Missing fields start uncontrolled, then become controlled on first keystroke
-defaultValues: {
-  title: "";
-} // description and priority absent
+useForm({ defaultValues: { title: "" } }); // description and priority absent
 ```
 
 ## Grouping
@@ -157,10 +169,14 @@ defaultValues: {
 </FieldSet>
 ```
 
-## Shared client and server validation
+## Client and server validation
+
+The form schema lives in the owning domain's `schema.ts` on every stack (see [`state-and-data.md`](./state-and-data.md)). Who validates on the server depends on the stack.
+
+### Stack A
 
 - The same Zod schema MUST validate on the client (form) and on the server (Server Action or Route Handler). MUST NOT duplicate the validation logic.
-- The schema lives in the domain layer and is imported by both sides (see [`state-and-data.md`](./state-and-data.md) and [`../security.md`](../security.md)).
+- The schema MUST be imported by both sides from the domain layer (see [`../security.md`](../security.md)).
 
 ```ts
 // ✅ One schema, both sides
@@ -173,6 +189,12 @@ export type BugReportValues = z.infer<typeof bugReportSchema>;
 // client: useForm resolver / validators
 // server: bugReportSchema.parse(input)
 ```
+
+### Stacks B and C
+
+These stacks talk to a backend the frontend does not own. Client validation is for user feedback only: the backend validates every request independently, and its rejections land on the offending fields (see the Server errors section of your library guide).
+
+- The form schema MUST mirror the API's request contract (shape and constraints).
 
 ## Reset
 

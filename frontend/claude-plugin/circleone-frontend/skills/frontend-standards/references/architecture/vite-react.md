@@ -40,7 +40,11 @@ navigate({ to: `/orders?status=${status}` });
 
 Loaders are the entry point for route-critical data. They hydrate the TanStack Query cache so the component reads from one source.
 
-- Route-critical data (data the route cannot render without) MUST be initiated in the route `loader` via `queryClient.ensureQueryData`. The component reads it with `useSuspenseQuery`.
+- TanStack Query MUST be 5.102 or later.
+- Route-critical data (data the route cannot render without) MUST be initiated in the route `loader` with `await context.queryClient.query({ ...xQuery(params.id), staleTime: "static" })`. The component reads it with `useSuspenseQuery`.
+- MUST NOT use `ensureQueryData`, `prefetchQuery`, `fetchQuery`, or their infinite variants (`ensureInfiniteQueryData`, `prefetchInfiniteQuery`, `fetchInfiniteQuery`). They are deprecated; use `query()` / `infiniteQuery()`.
+- `staleTime: "static"` MUST appear only at the loader call site. MUST NOT put it in a shared `queryOptions` factory, because there it disables `invalidateQueries` for every consumer.
+- `query()` does not retry by default. A loader whose source can fail transiently SHOULD set `retry`.
 - Secondary, interaction-driven, or paginated data MAY be fetched in-component with `useQuery`.
 - MUST NOT fetch route-critical data only inside `useEffect`. That reintroduces waterfalls and loses preloading.
 
@@ -52,8 +56,12 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { orderQuery } from "@/domains/order/queries";
 
 export const Route = createFileRoute("/orders/$id")({
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(orderQuery(params.id)),
+  loader: async ({ context, params }) => {
+    await context.queryClient.query({
+      ...orderQuery(params.id),
+      staleTime: "static",
+    });
+  },
   component: OrderPage,
 });
 
@@ -80,7 +88,7 @@ function OrderPage() {
 
 - The router bundler plugin MUST set `autoCodeSplitting: true`. MUST NOT scatter manual `lazyRouteComponent` calls when auto-splitting covers the case.
 - MUST NOT split the route `loader` into its own chunk. The loader is a preload asset and belongs in the main bundle.
-- Large, rarely-used, non-route chunks (heavy editors, charts) SHOULD be lazied with `React.lazy` + `<Suspense>` (size threshold in [`../performance.md`](../performance.md)).
+- Large, rarely-used, non-route components (heavy editors, charts) over the size threshold in [`../performance.md`](../performance.md) MUST be lazy-loaded with `React.lazy` + `<Suspense>`.
 
 ```ts
 // ✅ Auto code-splitting on; loader stays unsplit (plugin default)
@@ -160,7 +168,7 @@ src/
     __root.tsx               # root layout, error + not-found boundaries
     index.tsx
     orders.tsx               # /orders, validateSearch
-    orders.$id.tsx           # /orders/:id, loader -> ensureQueryData
+    orders.$id.tsx           # /orders/:id, loader -> queryClient.query
 
   features/                  # VIEW layer, grouped by feature
     orders/
@@ -178,6 +186,7 @@ src/
   shared/                    # cross-feature primitives only
     components/
       ui/                    # registry components
+      layout/                # structural shells (headers, sidebars, page frames)
     lib/
 
   config/
