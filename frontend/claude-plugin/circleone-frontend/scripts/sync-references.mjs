@@ -44,7 +44,7 @@ const CHECK = "✅";
 const CROSS = "❌";
 
 // What to bundle. Excluded on purpose: README.md and AI-PLUGIN-SETUP.md
-// (SKILL.md is the router) and audits/ (review history, not rules). New files
+// (SKILL.md is the router) and changelogs/ (what changed, not rules). New files
 // inside included directories are picked up automatically; new top-level files
 // must be listed here. Every bundled file needs a row in SKILL.md's routing table.
 const include = [

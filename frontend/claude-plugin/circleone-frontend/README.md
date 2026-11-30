@@ -9,7 +9,7 @@ Claude Code and Cursor plugin that makes AI agents follow [Circleone's frontend 
 - `skills/frontend-standards/references/` — **generated** verbatim copies including the ✅/❌ examples. Agents open these on demand when a pattern is ambiguous.
 - `scripts/sync-references.mjs` — generates both directories from the guideline sources. Never edit `rules/` or `references/` directly.
 
-`frontend/README.md`, `AI-PLUGIN-SETUP.md`, and `audits/` are not bundled: `SKILL.md` is the router, and audits are review history, not rules.
+`frontend/README.md`, `AI-PLUGIN-SETUP.md`, and `changelogs/` are not bundled: `SKILL.md` is the router, and changelogs record what changed, not the rules.
 
 ## Updating
 

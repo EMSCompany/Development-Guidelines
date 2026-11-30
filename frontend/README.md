@@ -49,7 +49,7 @@ Then read by area:
 
 When a rule differs between stacks, the file states it explicitly under stack subheadings. When no stack is named, the rule applies to all three. Rules that only make sense in a browser bind Stacks A and B (see [`conventions.md`](./conventions.md)).
 
-The review history of these standards is in [`audits/`](./audits/).
+What changed in each update, and what app repositories need to do about it: [`changelogs/`](./changelogs/).
 
 ## Reporting issues and proposing changes
 
