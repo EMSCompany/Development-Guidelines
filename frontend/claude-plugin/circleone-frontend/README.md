@@ -17,6 +17,6 @@ Claude Code and Cursor plugin that makes AI agents follow [Circleone's frontend 
 2. Run `node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs`.
 3. Commit the guideline change and the regenerated `rules/` + `references/` in the same PR.
 
-No version bump needed — the plugin omits `version`, so every commit counts as a new release and users get updates automatically.
+No version bump needed — the plugin omits `version`, so every commit counts as a new release. Claude Code users with auto-update on (see the setup guide) and Cursor users on the team marketplace get it automatically.
 
-Setup and installation: see [`frontend/AI-PLUGIN-SETUP.md`](../../AI-PLUGIN-SETUP.md).
+Install in one step (Claude Code 2.1.275 or later): `/plugin install circleone-frontend --marketplace EMSCompany/Development-Guidelines`. Team setup, auto-update, and Cursor: see [`frontend/AI-PLUGIN-SETUP.md`](../../AI-PLUGIN-SETUP.md).

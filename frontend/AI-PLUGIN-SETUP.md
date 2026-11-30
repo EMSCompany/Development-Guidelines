@@ -79,7 +79,8 @@ In each frontend project repo, commit `.claude/settings.json`:
       "source": {
         "source": "github",
         "repo": "EMSCompany/Development-Guidelines"
-      }
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
@@ -88,7 +89,17 @@ In each frontend project repo, commit `.claude/settings.json`:
 }
 ```
 
-Everyone who opens the project in Claude Code and trusts the folder is prompted to install the marketplace, and the plugin is enabled automatically. New teammates get the standards with zero setup.
+When a teammate opens the project and accepts the workspace trust dialog, Claude Code registers the `circleone` marketplace with auto-update on. `enabledPlugins` turns the plugin on, but it doesn't install it. Each teammate runs this once per clone:
+
+```bash
+claude plugin install circleone-frontend@circleone --scope project
+```
+
+With `"autoUpdate": true`, Claude Code refreshes the marketplace in the background and picks up every new commit. New versions load on the next launch, or right away after `/reload-plugins`.
+
+Auto-update needs git credentials that work without a prompt (see [Private repo note](#private-repo-note)). Without `autoUpdate`, auto-update is off for this marketplace by default, because it's not an Anthropic marketplace.
+
+For zero setup across the whole team, an admin can put the same `extraKnownMarketplaces` and `enabledPlugins` keys in managed settings. Claude Code then registers the marketplace and installs the plugin at the start of each user's next session.
 
 ## Claude Code: adding it manually (individual developer)
 
@@ -98,6 +109,8 @@ claude plugin install circleone-frontend@circleone
 ```
 
 Or interactively inside Claude Code with `/plugin marketplace add EMSCompany/Development-Guidelines` then `/plugin install circleone-frontend@circleone`.
+
+Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `circleone`, and turn on auto-update.
 
 ## Cursor: team marketplace (recommended)
 
@@ -134,7 +147,10 @@ Do not use `/add-plugin` for this repo: it pins a stale git ref and Update/Reins
 
 ## Private repo note
 
-Manual Claude Code installs use your normal git credentials (`gh auth login` is enough). For Claude background auto-updates, each dev should have `GITHUB_TOKEN` (or `GH_TOKEN`) with read access exported in their shell. In CI, GitHub Actions provides `GITHUB_TOKEN` automatically for same-org repos.
+Claude Code reads this private repo through your git credentials and never prompts for them.
+- **Developers:** run `gh auth login`, then `gh auth setup-git`, so git's credential helper holds a token. Over SSH, keep your key loaded in `ssh-agent`.
+- **Background auto-update** uses the same credential helper. An exported `GITHUB_TOKEN` or `GH_TOKEN` alone doesn't authenticate it.
+- **CI:** the default GitHub Actions token can only read its own repository. Export a personal access token or GitHub App token with read access to `Development-Guidelines` as `GH_TOKEN`, then run `gh auth setup-git`.
 
 Cursor team marketplace import of a private repo uses the Cursor GitHub App, not `GITHUB_TOKEN`.
 
@@ -146,7 +162,7 @@ The plugin bundles **generated copies** of the guideline files (installed plugin
 node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
 ```
 
-Commit the regenerated `rules/` and `references/` together with the guideline change. Because the plugin omits a `version` field, every commit counts as a new version. Claude Code users pick it up on auto-update or `/plugin marketplace update circleone`. Cursor users pick it up from team marketplace Auto Refresh (or a manual **Refresh** on the marketplace).
+Commit the regenerated `rules/` and `references/` together with the guideline change. Because the plugin omits a `version` field, every commit counts as a new version. With auto-update on, Claude Code users get each commit in the background and load it on their next launch (or after `/reload-plugins`). Without it, they run `/plugin marketplace update circleone` and then `/reload-plugins`. Cursor users pick it up from team marketplace Auto Refresh (or a manual **Refresh** on the marketplace).
 
 To keep the copies from drifting, add this CI check to this repo:
 
@@ -155,6 +171,6 @@ node frontend/claude-plugin/circleone-frontend/scripts/sync-references.mjs
 git diff --exit-code frontend/claude-plugin
 ```
 
-## Known gaps
+## Adding a new standards file
 
-`README.md` references `code/state-and-data.md`, which doesn't exist yet. The skill tells Claude to flag that topic as uncovered; once written, the sync script picks up new `code/` files automatically (new top-level files must be added to the `include` list in the sync script and to the routing table in `SKILL.md` — as was done for `testing.md`).
+The sync script picks up new files inside `code/` and `architecture/` automatically. A new top-level file must be added to the `include` list in the sync script. Every new file needs a row in the routing table in `SKILL.md`.
