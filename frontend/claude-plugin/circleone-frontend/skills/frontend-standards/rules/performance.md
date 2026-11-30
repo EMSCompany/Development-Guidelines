@@ -35,6 +35,10 @@ Core Web Vitals and first-load KB do not apply to a native app. The team sets th
 
 - Raster images MUST use `next/image`. Raw `<img>` is allowed only for: an inline data URI, or an external host that cannot be configured in `next.config`.
 - Each raw `<img>` MUST carry an `EXCEPTION(performance)` comment naming the carve-out it uses (see [`conventions.md`](./conventions.md)).
+- MUST NOT use the `priority` prop; it is deprecated since Next.js 16.
+- The hero image MUST set `preload` when it is the single known LCP image, or `loading="eager"` with `fetchPriority="high"` otherwise. It SHOULD NOT combine `preload` with `loading` or `fetchPriority`.
+- Remote hosts MUST be allowed with `images.remotePatterns`, scoped by protocol, host, and path. MUST NOT use the deprecated `images.domains`.
+- `images.qualities` MUST be set in `next.config.ts` and MUST list every `quality` value the app passes. A value outside the list is coerced to the closest allowed one.
 
 ### Stack B
 
@@ -78,7 +82,9 @@ Core Web Vitals and first-load KB do not apply to a native app. The team sets th
 ## Imports and tree-shaking
 
 - A barrel file (an `index.ts` that re-exports a whole directory) MUST NOT be created for component or utility folders. Barrels pull unrelated modules into the bundle and defeat tree-shaking.
-- A large library that is not fully tree-shakeable MUST be imported by subpath, not from the package root (lodash, date-fns, icon sets).
+- A large library that is not tree-shakeable (CommonJS-only, such as `lodash`) MUST be imported by subpath, not from the package root.
+- An ESM library marked side-effect-free (such as `date-fns` v4) MAY be imported from the package root.
+- `lodash-es` MAY replace `lodash`; its named root imports tree-shake.
 - MUST NOT import a whole namespace (`import * as`) from a large library.
 
 ## Bundle analysis
@@ -86,11 +92,11 @@ Core Web Vitals and first-load KB do not apply to a native app. The team sets th
 - A PR that adds or upgrades a runtime dependency MUST run the bundle analyzer and MUST state the first-load KB delta in the description.
 - A new dependency MUST be justified against its gzipped cost. Prefer a smaller alternative or a native platform API when the delta is not warranted.
 - MUST NOT add a dependency for something achievable in a few lines.
-- Stack A uses `@next/bundle-analyzer`; Stack B uses `rollup-plugin-visualizer`.
+- Stack A uses `next analyze` (Next.js 16.1 and later, Turbopack); `@next/bundle-analyzer` only for builds run with `--webpack`. Stack B uses `rollup-plugin-visualizer`.
 
 ### Stack C
 
-- A PR that adds or upgrades a runtime dependency MUST attach an Expo Atlas comparison of the production bundle (`EXPO_ATLAS=true npx expo export`) in place of the first-load KB delta.
+- A PR that adds or upgrades a runtime dependency MUST attach an Expo Atlas comparison of the production bundle (`EXPO_ATLAS=true pnpm exec expo export`) in place of the first-load KB delta.
 
 ## Prefetching
 
@@ -148,7 +154,8 @@ INP is a web metric. On native, responsiveness depends on keeping the JS thread 
 
 ### Stack A
 
-- Third-party scripts MUST use `next/script` with an explicit non-blocking strategy (`afterInteractive` or `lazyOnload`). `beforeInteractive` requires an accepted exception.
+- Third-party scripts MUST use `next/script` with an explicit non-blocking strategy (`afterInteractive` or `lazyOnload`).
+- `beforeInteractive` MAY be used only for a script that has to run before hydration (for example, a consent manager). That use MUST carry an `EXCEPTION(performance)` comment.
 
 ### Stack C
 
@@ -180,7 +187,7 @@ INP is a web metric. On native, responsiveness depends on keeping the JS thread 
 These gates bind Stacks A and B. No automated performance gate runs on Stack C; its budgets are tracked per release (see Performance budget).
 
 - A Lighthouse CI navigation run (or equivalent) MUST gate merges on lab LCP and CLS against the budget above. A regression past threshold blocks merge.
-- A navigation run measures no INP. The lab gate MUST use Total Blocking Time (TBT) as the INP proxy, against a TBT threshold the team sets in an accepted issue.
+- A navigation run measures no INP. The lab gate MUST use Total Blocking Time (TBT) as the INP proxy: TBT MUST stay ≤ 200 ms on the mobile profile.
 - INP MUST be verified at p75 on production field data, collected with the `web-vitals` library's `onINP`.
 - A bundle-size check MUST gate merges and MUST report per-route first-load JS. A route over budget blocks merge.
 - The bundle check MUST measure gzipped size, the unit of the budget above. Some tools default to Brotli; configure them for gzip.

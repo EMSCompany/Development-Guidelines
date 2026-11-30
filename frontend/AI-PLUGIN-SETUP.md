@@ -78,34 +78,26 @@ Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `circleon
 
 Cursor distributes this plugin through a **team marketplace**, not per-project `extraKnownMarketplaces`. A Teams/Enterprise admin does this once:
 
-1. Open [Cursor Dashboard → Plugins](https://cursor.com/dashboard?tab=plugins).
+1. Open [Cursor Dashboard → Plugins & MCPs](https://cursor.com/dashboard/plugins).
 2. Under **Team Marketplaces**, click **Add Marketplace** → **Import from Repo**.
-3. Paste `https://github.com/EMSCompany/Development-Guidelines`.
+3. Paste `https://github.com/EMSCompany/Development-Guidelines`. Set **Branch** only if the team publishes from a branch other than the default.
 4. Confirm `circleone-frontend` is listed, then save.
 5. Under **Marketplace Settings**, turn on **Enable Auto Refresh**.
-6. Set the plugin to **Default On** or **Required** so teammates get it without a manual install.
+6. In the plugin's details, turn on **On by default** or **Required for the team** (older UI: **Plugin Installation** → Default On / Required), then **Save**.
 
-Auto Refresh needs the [Cursor GitHub App](https://cursor.com/docs/integrations/github.md) installed on `EMSCompany` with access to `Development-Guidelines`. Cursor re-indexes at most once every 10 minutes after a push to the tracked branch. Teammates pick up updates on the next window focus or **Developer: Reload Window**.
+Auto Refresh needs the [Cursor GitHub App](https://cursor.com/docs/integrations/github) installed on `EMSCompany` with access to `Development-Guidelines`. Cursor re-indexes at most once every 10 minutes after a push to the tracked branch. Teammates pick up updates on the next window focus or **Developer: Reload Window**.
 
-After the marketplace is imported, enable the plugin in each frontend repo with `.cursor/settings.json`:
-
-```json
-{
-  "plugins": {
-    "circleone-frontend": {
-      "enabled": true
-    }
-  }
-}
-```
-
-Skip this file if the marketplace plugin is **Required**.
+Use the **Required for the team** or **On by default** switch to roll the plugin out. A per-repo `.cursor/settings.json` `plugins` key is not documented by Cursor; don't rely on it.
 
 ## Cursor: local testing (individual developer)
 
-For a checkout that is not yet on the team marketplace, copy or clone the plugin into `~/.cursor/plugins/local/circleone-frontend` so that folder contains `.cursor-plugin/plugin.json` and `skills/`. Then reload the Cursor window.
+For a checkout that is not yet on the team marketplace, copy the plugin into `~/.cursor/plugins/local/circleone-frontend`, so that folder contains `.cursor-plugin/plugin.json` and `skills/`. Then reload the Cursor window.
 
-Do not use `/add-plugin` for this repo: it pins a stale git ref and Update/Reinstall will not move it forward.
+- On Enterprise plans, an admin must allow local plugin imports first.
+- If the team-marketplace copy is also installed, Cursor loads both. Uninstall it while testing.
+- Copy the files. A symlink to a checkout outside that folder doesn't load.
+
+Do not use `/add-plugin` for this repo: it pins a stale git ref, and Update/Reinstall will not move it forward.
 
 ## Companion plugins
 

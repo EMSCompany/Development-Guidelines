@@ -7,7 +7,7 @@ Library-specific wiring for new projects on TanStack Form. The library selection
 - The form instance MUST be created with `useForm`, with `validationLogic: revalidateLogic(…)` and the Zod schema under `validators.onDynamic`.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
 
-On Stack A, this is the same schema the server uses (see [`forms.md`](./forms.md)).
+On Stack A, this is the same schema the server uses (see [`forms.md`](./forms.md)). Where the request runs depends on whether its response can carry field errors (see [Submit](#submit)).
 
 ```tsx
 import { revalidateLogic, useForm } from "@tanstack/react-form";
@@ -17,9 +17,7 @@ const form = useForm({
   defaultValues: { title: "", description: "" },
   validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
   validators: { onDynamic: bugReportSchema },
-  onSubmit: async ({ value }) => {
-    await createBugReport(value);
-  },
+  // the request goes in validators.onSubmitAsync or onSubmit: see Submit
 });
 ```
 
@@ -211,6 +209,26 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 <form onSubmit={() => form.handleSubmit()}>{/* fields */}</form>
 ```
 
+Where the request runs:
+
+- A request whose response can carry field errors MUST run in `validators.onSubmitAsync` (see [Server errors](#server-errors)).
+- A request whose response cannot carry field errors MAY run in `onSubmit`.
+- Both handlers receive the form's input values, not the schema's output. When the schema has defaults, coercion, or transforms, the handler MUST pass the values through `schema.parse(value)` before using them.
+- The reset after success MUST use the `formApi` argument: `onSubmit: ({ formApi }) => formApi.reset()`. Referencing `form` inside its own `useForm` call breaks type inference (TS7022).
+
+```tsx
+// ✅ No field errors possible here, so the request stays in onSubmit; the schema trims, so parse first
+const form = useForm({
+  defaultValues: { message: "" },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: feedbackSchema },
+  onSubmit: async ({ value, formApi }) => {
+    await sendFeedback(feedbackSchema.parse(value));
+    formApi.reset();
+  },
+});
+```
+
 ## Arrays
 
 - Dynamic arrays MUST use `mode="array"` and access items by bracket-notation field names (`emails[${index}].address`).
@@ -266,8 +284,7 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 ## Server errors
 
 - Server-side validation failures MUST be surfaced on the offending field, not by toast alone.
-- Server field errors MUST be returned from `validators.onSubmitAsync` as `{ fields: { <name>: { message } } }`. `<FieldError />` renders nothing for a plain string.
-- The reset after success MUST use the `formApi` argument: `onSubmit: ({ formApi }) => formApi.reset()`. Referencing `form` inside its own `useForm` call breaks type inference (TS7022).
+- `validators.onSubmitAsync` MUST return them as `{ fields: { <name>: { message } } }`. `<FieldError />` renders nothing for a plain string.
 
 ```tsx
 // ✅ Server errors land on the field as { message }; onSubmit runs only when the server accepted

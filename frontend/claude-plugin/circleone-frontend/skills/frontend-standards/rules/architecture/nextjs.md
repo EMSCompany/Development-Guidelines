@@ -1,6 +1,6 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/architecture/nextjs.md
 
-> Contents: Version floor · Required folder layout · Route groups · Server vs Client components · Server Actions · Caching defaults · Required boundaries · Proxy (`proxy.ts`) · Metadata · Forbidden patterns · Cross-cutting concerns · Sample folder structure
+> Contents: Version floor · Required folder layout · Route groups · Server vs Client components · Server Actions · Caching defaults · Required boundaries · Proxy (`proxy.ts`) · Params and request APIs · Metadata · Forbidden patterns · Cross-cutting concerns · Sample folder structure
 
 # Architecture: Next.js (Stack A)
 
@@ -51,12 +51,28 @@ This app runs `cacheComponents: true` with `partialPrefetching: true`. Nothing i
 - MUST tag cached data with `cacheTag` so mutations can target it.
 - Wrap per-request or per-user work in `<Suspense>`. MUST NOT cache it.
 - MUST NOT use `'use cache: private'`. It caches per-user data, which the rule above bans.
+- A layout that reads runtime data (`cookies()`, `headers()`, uncached fetches) MUST wrap that part in its own `<Suspense>`. The segment's `loading.tsx` does not cover the layout above it.
+- MUST NOT export the route segment options `dynamic`, `dynamicParams`, `revalidate`, `fetchCache`, or `runtime`. Under `cacheComponents` they error or are unsupported; use `'use cache'` and `<Suspense>` instead.
+- A page or layout MAY export `ensureStatic`, `prefetch`, or `maxDuration`.
+
+```ts
+// next.config.ts: Cache Components with Partial Prefetching set explicitly
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+};
+
+export default nextConfig;
+```
 
 ## Required boundaries
 
 - Every route segment that fetches data MUST provide `loading.tsx` and `error.tsx`.
 - Every dynamic segment that can 404 MUST provide `not-found.tsx` and call `notFound()` on missing data.
-- `error.tsx` MUST be a Client Component and MUST expose retry via `reset`.
+- `error.tsx` MUST be a Client Component.
+- `error.tsx` and `global-error.tsx` MUST offer recovery through the `retry` prop. `reset` SHOULD NOT be used: it re-renders without re-fetching, so the same error usually returns.
 - The root `app/` MUST have `error.tsx`, `global-error.tsx`, and `not-found.tsx`. The root `error.tsx` does not catch errors thrown by the root layout; `global-error.tsx` does.
 - `global-error.tsx` MUST be a Client Component and MUST render its own `<html>` and `<body>`, because it replaces the root layout.
 
@@ -67,16 +83,24 @@ This app runs `cacheComponents: true` with `partialPrefetching: true`. Nothing i
 - MUST NOT rely on `fetch` caching inside proxy. Fetches there are always uncached.
 - MUST NOT depend on shared modules or globals; proxy may be deployed separately at the network boundary.
 
+## Params and request APIs
+
+- `params` (pages, layouts, route handlers, `generateMetadata`) and `searchParams` (pages) are Promises. They MUST be awaited.
+- Page and layout props SHOULD be typed with the generated `PageProps<'/route'>` / `LayoutProps<'/route'>` helpers.
+- `cookies()` and `headers()` MUST be awaited.
+
 ## Metadata
 
 - Every `page.tsx` MUST export `metadata` or `generateMetadata` with at least `title` and `description`.
 - Dynamic pages MUST use `generateMetadata` driven by the fetched entity, not hardcoded strings.
-- The root layout MUST set `metadataBase`, a default title template, and Open Graph defaults.
+- The root layout MUST set `metadataBase`, a title template, and Open Graph defaults.
+- A `title.template` MUST be paired with `title.default`. The template applies only to child segments.
 
 ## Forbidden patterns
 
 - MUST NOT fetch in a Client Component what a Server Component can fetch.
-- MUST NOT use route segment config (`export const dynamic`, `revalidate`, `fetchCache`) to work around caching. Use `'use cache'` and `<Suspense>` instead.
+- MUST NOT export `dynamic`, `dynamicParams`, `revalidate`, `fetchCache`, or `runtime` segment config (see Caching defaults).
+- MUST NOT call `next/dynamic` with `ssr: false` in a Server Component. It works only in Client Components.
 - MUST NOT read secrets in client code or expose non-`NEXT_PUBLIC_` env to the client (see [`../security.md`](../security.md)).
 - MUST NOT swallow errors to hide them from the nearest `error.tsx`.
 

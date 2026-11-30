@@ -165,6 +165,7 @@ CSP binds Stacks A and B.
 - A third-party script MUST go through the approval process in [`performance.md`](./performance.md).
 - A Content Security Policy MUST be served.
 - Subresource Integrity (SRI) SHOULD be set on externally hosted scripts where the host supports it.
+- The CSP SHOULD enforce Trusted Types (`require-trusted-types-for 'script'`). Roll it out in report-only mode first (`Content-Security-Policy-Report-Only`), then enforce once no violations are reported.
 
 ### Stack A
 

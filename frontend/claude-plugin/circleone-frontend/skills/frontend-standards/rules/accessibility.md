@@ -1,6 +1,6 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../references/accessibility.md
 
-> Contents: Target and enforcement · Semantic HTML · Keyboard · Focus visible · Color and contrast · Text size · Forms · Images and media · ARIA · Motion · WCAG 2.2 criteria · Build UIs that don't suck · Manual checks before PR
+> Contents: Target and enforcement · CI gate · Semantic HTML · Keyboard · Focus visible · Color and contrast · Text size · Forms · Images and media · ARIA · Motion · WCAG 2.2 criteria · Build UIs that don't suck · Manual checks before PR
 
 # Accessibility
 
@@ -15,15 +15,16 @@ Rules that depend on the DOM (HTML elements, `aria-*` attributes, CSS, `eslint-p
 
 Conformance to WCAG 2.2 AA also satisfies 2.1 AA. The criteria added in 2.2 have their own section below.
 
+The European Accessibility Act has applied to products and services sold in the EU since 28 June 2025. EN 301 549 V4.1.1, the European accessibility standard for ICT, adopts WCAG 2.2.
+
 ### Stacks A and B
 
 - `eslint-plugin-jsx-a11y` MUST pass with zero warnings.
 - A jsx-a11y rule MUST NOT be disabled inline unless a rule in this file grants a carve-out for the case. Such a disable MUST carry an `EXCEPTION(accessibility)` comment (see [`conventions.md`](./conventions.md)).
-- Accessibility CI gate: every end-to-end spec MUST run an `@axe-core/playwright` scan with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, and `wcag22aa`. Any violation MUST block merge.
 
 ### Stack C
 
-WCAG applies to native software as described in WCAG2ICT. jsx-a11y and axe check DOM output, so no automated scanner gates Stack C. The gate is the role and label queries in component tests (see [`testing.md`](./testing.md)) plus the manual checks at the end of this file.
+WCAG applies to native software as described in WCAG2ICT.
 
 - Accessibility props MUST come from the `accessibility*` family: `accessibilityLabel`, `accessibilityRole`, `accessibilityState`, `accessibilityHint`, and the rest.
 - MUST NOT mix `aria-*` / `role` props and `accessibility*` props on one element.
@@ -38,6 +39,16 @@ Web ARIA does not map 1:1 onto these props:
 | `aria-hidden` | `accessibilityElementsHidden` (iOS) plus `importantForAccessibility="no-hide-descendants"` (Android) |
 | `aria-modal` | `accessibilityViewIsModal` (iOS only) |
 | `aria-live` | `accessibilityLiveRegion` (Android only); on iOS, `AccessibilityInfo.announceForAccessibility` |
+
+## CI gate
+
+### Stacks A and B
+
+- Every end-to-end spec MUST run an `@axe-core/playwright` scan with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, and `wcag22aa`. Any violation MUST block merge.
+
+### Stack C
+
+jsx-a11y and axe check DOM output, so no automated scanner gates Stack C. The gate is the role and label queries in component tests (see [`testing.md`](./testing.md)) plus the manual checks at the end of this file.
 
 ## Semantic HTML
 

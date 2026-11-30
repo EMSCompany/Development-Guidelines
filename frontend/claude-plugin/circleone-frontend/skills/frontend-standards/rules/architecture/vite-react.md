@@ -1,5 +1,7 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/architecture/vite-react.md
 
+> Contents: Required folder layout · TanStack Router · Loader vs component data fetching · Code splitting · Env var conventions · Vite version baseline · Vite config conventions · Forbidden patterns · Sample folder structure
+
 # Architecture: Vite + React (Stack B)
 
 Rules for the Vite + React + TanStack Router application. Stack A has its own file at [`nextjs.md`](./nextjs.md), Stack C at [`expo-react-native.md`](./expo-react-native.md). Read [`../conventions.md`](../conventions.md) first.
@@ -18,6 +20,7 @@ The view layer is organized by feature. The data layer is organized by domain. R
 
 - Routing MUST be file-based via `createFileRoute`. MUST NOT hand-build route trees with `createRoute` chains.
 - Route search params MUST be validated with `validateSearch` using a Zod schema. MUST NOT read raw `window.location.search`.
+- The Zod 4 schema MUST be passed straight to `validateSearch`. MUST NOT add `@tanstack/zod-adapter`, which exists only for Zod 3.
 - Navigation MUST use the typed `Link` / `useNavigate`. MUST NOT build route strings by hand.
 
 ## Loader vs component data fetching
@@ -43,11 +46,24 @@ Loaders are the entry point for route-critical data. They hydrate the TanStack Q
 - Only variables prefixed `VITE_` are exposed to client code. MUST NOT expect a non-`VITE_` variable to exist in the browser.
 - MUST NOT put secrets in any `VITE_` variable. Everything prefixed `VITE_` ships in the bundle (see [`../security.md`](../security.md)).
 - Env MUST be read through one validated module, parsed with Zod at startup. MUST NOT scatter raw `import.meta.env` reads.
+- `envPrefix` MUST stay `VITE_`.
+- `src/vite-env.d.ts` SHOULD enable `strictImportMetaEnv`, so reading an undeclared `import.meta.env` key fails type-checking.
+- Values read with `loadEnv` in `vite.config.ts` MUST NOT reach client code (for example through `define`). They can include non-`VITE_` secrets.
+
+## Vite version baseline
+
+Vite 8 bundles with Rolldown only and transforms with Oxc. Older Rollup and esbuild options are converted by a compatibility layer and are deprecated.
+
+- The app MUST run Vite 8 or later on Node.js 20.19+ or 22.12+.
+- `@vitejs/plugin-react` MUST be v6 or later.
+- Bundler options MUST go in `build.rolldownOptions`. MUST NOT use the deprecated `build.rollupOptions`.
+- Transform options MUST go in `oxc`. MUST NOT use the deprecated `esbuild` option.
 
 ## Vite config conventions
 
 - The `tanstackRouter` plugin MUST be registered before `@vitejs/plugin-react`. Order is required for codegen.
-- Path alias `@` MUST resolve to `src/`. The same alias MUST exist in `tsconfig` and `vite.config.ts`.
+- Path alias `@` MUST resolve to `src/` and MUST be declared in `tsconfig.json` `paths`.
+- `vite.config.ts` MUST resolve the alias either with `resolve.tsconfigPaths: true` or with an absolute `resolve.alias` path. MUST NOT declare a duplicate `resolve.alias` when `tsconfigPaths` is on.
 - Build-affecting config (aliases, plugins, env handling) MUST live in `vite.config.ts`, not be duplicated per entry point.
 
 ## Forbidden patterns

@@ -16,10 +16,11 @@ The view layer is organized by feature. The data layer is organized by domain. R
 
 - Routing MUST be file-based via `createFileRoute`. MUST NOT hand-build route trees with `createRoute` chains.
 - Route search params MUST be validated with `validateSearch` using a Zod schema. MUST NOT read raw `window.location.search`.
+- The Zod 4 schema MUST be passed straight to `validateSearch`. MUST NOT add `@tanstack/zod-adapter`, which exists only for Zod 3.
 - Navigation MUST use the typed `Link` / `useNavigate`. MUST NOT build route strings by hand.
 
 ```tsx
-// ✅ File-based route with validated search params
+// ✅ File-based route; the Zod 4 schema goes straight to validateSearch
 // src/routes/orders.tsx
 import { createFileRoute } from "@tanstack/react-router";
 import { orderSearchSchema } from "@/domains/order/schema";
@@ -108,13 +109,24 @@ tanstackRouter({
 - Only variables prefixed `VITE_` are exposed to client code. MUST NOT expect a non-`VITE_` variable to exist in the browser.
 - MUST NOT put secrets in any `VITE_` variable. Everything prefixed `VITE_` ships in the bundle (see [`../security.md`](../security.md)).
 - Env MUST be read through one validated module, parsed with Zod at startup. MUST NOT scatter raw `import.meta.env` reads.
+- `envPrefix` MUST stay `VITE_`.
+- `src/vite-env.d.ts` SHOULD enable `strictImportMetaEnv`, so reading an undeclared `import.meta.env` key fails type-checking.
+- Values read with `loadEnv` in `vite.config.ts` MUST NOT reach client code (for example through `define`). They can include non-`VITE_` secrets.
+
+```ts
+// ✅ src/vite-env.d.ts: undeclared env keys are type errors
+/// <reference types="vite/client" />
+interface ViteTypeOptions {
+  strictImportMetaEnv: unknown;
+}
+```
 
 ```ts
 // ✅ One validated entry point
 // src/config/env.ts
 import { z } from "zod";
 const schema = z.object({
-  VITE_API_URL: z.string().url(),
+  VITE_API_URL: z.url(),
   VITE_SENTRY_DSN: z.string().optional(),
 });
 export const env = schema.parse(import.meta.env);
@@ -125,14 +137,25 @@ export const env = schema.parse(import.meta.env);
 const key = import.meta.env.VITE_STRIPE_SECRET_KEY; // shipped to every browser
 ```
 
+## Vite version baseline
+
+Vite 8 bundles with Rolldown only and transforms with Oxc. Older Rollup and esbuild options are converted by a compatibility layer and are deprecated.
+
+- The app MUST run Vite 8 or later on Node.js 20.19+ or 22.12+.
+- `@vitejs/plugin-react` MUST be v6 or later.
+- Bundler options MUST go in `build.rolldownOptions`. MUST NOT use the deprecated `build.rollupOptions`.
+- Transform options MUST go in `oxc`. MUST NOT use the deprecated `esbuild` option.
+
 ## Vite config conventions
 
 - The `tanstackRouter` plugin MUST be registered before `@vitejs/plugin-react`. Order is required for codegen.
-- Path alias `@` MUST resolve to `src/`. The same alias MUST exist in `tsconfig` and `vite.config.ts`.
+- Path alias `@` MUST resolve to `src/` and MUST be declared in `tsconfig.json` `paths`.
+- `vite.config.ts` MUST resolve the alias either with `resolve.tsconfigPaths: true` or with an absolute `resolve.alias` path. MUST NOT declare a duplicate `resolve.alias` when `tsconfigPaths` is on.
 - Build-affecting config (aliases, plugins, env handling) MUST live in `vite.config.ts`, not be duplicated per entry point.
 
 ```ts
-// ✅ vite.config.ts
+// ✅ vite.config.ts: router plugin first, absolute alias path
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
@@ -142,7 +165,16 @@ export default defineConfig({
     tanstackRouter({ autoCodeSplitting: true }),
     react(), // after the router plugin
   ],
-  resolve: { alias: { "@": "/src" } },
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+});
+```
+
+```ts
+// ❌ "/src" is not an absolute file system path, and the alias duplicates tsconfigPaths
+export default defineConfig({
+  resolve: { tsconfigPaths: true, alias: { "@": "/src" } },
 });
 ```
 

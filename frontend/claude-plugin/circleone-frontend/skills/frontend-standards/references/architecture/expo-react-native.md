@@ -17,10 +17,13 @@ The view layer is organized by feature. The data layer is organized by domain. R
 
 - Routing MUST be file-based via files in `src/app/`. MUST NOT register screens by hand with bare React Navigation navigators; layouts (`_layout.tsx`) own Stack/Tabs configuration.
 - Typed routes MUST be enabled (`experiments.typedRoutes: true` in app config).
-- Navigation MUST use the typed `Link` / `router` APIs. MUST NOT build route strings by hand.
+- Navigation from a component MUST use a typed `<Link href>` or the router returned by `useRouter()`. MUST NOT build route strings by hand.
+- The module-level `router` import SHOULD NOT be used inside components. It throws before the first render in multi-root setups.
+- Navigation MUST NOT pass React Navigation nested-state params (`screen`, `params`, `initial`). Navigate to a complete href instead.
 - Route params arrive as strings. Dynamic-route params and search params MUST be validated with a Zod schema before use. MUST NOT pass a raw `useLocalSearchParams()` value into a domain call.
 - Route groups `(group)` are for sharing or splitting layouts only. A route group MUST NOT change the public path.
-- Every navigator level that can miss MUST be covered by a `+not-found.tsx`; the root layout MUST provide an error boundary.
+- The app MUST provide `src/app/+not-found.tsx` with a way back to `/`. Nested `+not-found.tsx` files MAY be added.
+- The root `_layout.tsx` MUST export `ErrorBoundary`. A route MAY export its own `ErrorBoundary` to contain a failure.
 
 ```tsx
 // ✅ Thin route: validate params, render the feature screen
@@ -83,13 +86,16 @@ export default function OrdersRoute() {
 
 ## TanStack Query
 
-TanStack Query owns all server state. There is no route loader in this stack, so queries are the single entry point for remote data.
+TanStack Query owns all server state. Expo Router data loaders need a deployed server, so this stack does not use them.
+
+- Route files MUST NOT export an Expo Router `loader`. TanStack Query MUST remain the single entry point for remote data.
 
 - One `QueryClient` MUST be created in `shared/lib/query-client.ts` and provided once in the root layout. MUST NOT create per-screen clients.
 - `onlineManager` MUST be wired to NetInfo and `focusManager` to `AppState` so refetch-on-reconnect and refetch-on-focus work on native. Without this wiring those defaults silently do nothing.
 - Query definitions MUST be `queryOptions` factories in the owning domain's `queries.ts`. Components consume them with `useQuery` / `useSuspenseQuery`. MUST NOT inline ad-hoc query keys in components.
 - Mutations live in the owning domain's `mutations.ts` and MUST invalidate or update the affected queries on success.
 - Screen-critical data SHOULD be read with `useSuspenseQuery` inside a `<Suspense>` + error boundary; secondary or paginated data MAY use `useQuery`.
+- Screens that stay mounted while unfocused (tabs, stack screens below the top) SHOULD pass `subscribed: isFocused` to their queries, with `isFocused` from Expo Router's `useIsFocused()`.
 - MUST NOT fetch server data with bare `fetch` + `useState` + `useEffect` in a component. All remote reads go through the query cache.
 
 ```ts
@@ -145,7 +151,7 @@ useQuery({ queryKey: ["data", id], queryFn: () => fetch(url).then((r) => r.json(
 // src/config/env.ts
 import { z } from "zod";
 const schema = z.object({
-  EXPO_PUBLIC_API_URL: z.string().url(),
+  EXPO_PUBLIC_API_URL: z.url(),
   EXPO_PUBLIC_SENTRY_DSN: z.string().optional(),
 });
 export const env = schema.parse({
@@ -164,16 +170,17 @@ const url = process.env["EXPO_PUBLIC_" + name]; // undefined at runtime
 
 This stack uses Continuous Native Generation: the `android/` and `ios/` directories are build artifacts.
 
-- `android/` and `ios/` MUST NOT be committed and MUST NOT be edited by hand. Regenerate with `npx expo prebuild`.
+- `android/` and `ios/` MUST NOT be committed and MUST NOT be edited by hand.
+- Native projects MUST be regenerated with `pnpm exec expo prebuild --clean`. Without `--clean`, prebuild layers changes on top of the existing files.
 - Native configuration (name, scheme, icons, permissions, plugins) MUST live in `app.json` / `app.config.ts`. Native customization beyond that MUST go through config plugins.
 - Native modules MUST come from the Expo SDK or config-plugin-compatible libraries. Adding a library that requires manually editing native projects is a change to these standards, not a per-PR exception.
 - MUST NOT add a library that supports only the Legacy Architecture. The New Architecture is mandatory from SDK 55.
 
 ## Dependencies and SDK upgrades
 
-- Native dependencies (libraries with native code) MUST be installed with `npx expo install`, which picks the version matching the SDK.
-- SDK upgrades MUST run `npx expo install --fix` to realign every SDK-pinned dependency.
-- CI MUST run `npx expo-doctor`.
+- Native dependencies (libraries with native code) MUST be installed with `pnpm exec expo install`, which picks the version matching the SDK.
+- SDK upgrades MUST run `pnpm exec expo install --fix` to realign every SDK-pinned dependency.
+- CI MUST run `pnpm dlx expo-doctor`.
 - Development MUST use a development build (`expo-dev-client`), not Expo Go.
 
 ## Forbidden patterns
@@ -192,8 +199,8 @@ View layer by feature, data layer by domain, routes owned by Expo Router.
 ```
 src/
   app/                       # Expo Router routes ONLY (thin)
-    _layout.tsx              # root: QueryClientProvider, theme, error boundary, Stack.Protected groups
-    +not-found.tsx
+    _layout.tsx              # root: QueryClientProvider, theme, exports ErrorBoundary, Stack.Protected groups
+    +not-found.tsx           # required at the root, links back to /
     (auth)/                  # unauthenticated group, own layout; guard: signed out
       _layout.tsx
       sign-in.tsx
@@ -217,6 +224,9 @@ src/
       mutations.ts           # useMutation fns + invalidation
       schema.ts              # Zod schemas (incl. route params)
       types.ts               # types derived from schema
+    auth/
+      session.ts             # token storage through expo-secure-store (one module)
+      use-session.ts         # session state hook; feeds the Stack.Protected guards
 
   shared/                    # cross-feature primitives only
     components/

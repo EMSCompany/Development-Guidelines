@@ -6,18 +6,17 @@ Library-specific wiring for projects on React Hook Form. The library selection r
 
 ## Setup
 
-- The form instance MUST be created with `useForm`, typed by the schema, and validated with `zodResolver`.
+- The form instance MUST be created with `useForm` and validated with `zodResolver`.
+- Form types SHOULD be inferred from `zodResolver(schema)`, which gives `handleSubmit` the schema's output type.
+- Explicit generics MUST use the three-generic form: `useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>`. A single generic (`useForm<T>`) pins input and output to one type and conflicts with `zodResolver` once the schema has defaults, coercion, or transforms.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
 
 ```tsx
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import {
-  bugReportSchema,
-  type BugReportValues,
-} from "@/domains/bug-report/schema";
+import { bugReportSchema } from "@/domains/bug-report/schema";
 
-const form = useForm<BugReportValues>({
+const form = useForm({
   resolver: zodResolver(bugReportSchema),
   mode: "onTouched",
   defaultValues: { title: "", description: "" },

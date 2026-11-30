@@ -49,22 +49,20 @@ Applies to all three stacks. The Stack C differences (Expo Tools, the Jest exten
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit"
   },
-  "eslint.useFlatConfig": true,
   "eslint.validate": [
     "javascript",
     "javascriptreact",
     "typescript",
     "typescriptreact"
   ],
-  "typescript.tsdk": "node_modules/typescript/lib",
-  "typescript.enablePromptUseWorkspaceTsdk": true,
-  // Sort and autocomplete classes inside cn() and cva()
-  "tailwindCSS.experimental.classRegex": [
-    ["cva\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"],
-    ["cn\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"]
-  ]
+  "js/ts.tsdk.path": "./node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+  // Completions, hovers, and lint for classes inside cn() and cva()
+  "tailwindCSS.classFunctions": ["cn", "cva"]
 }
 ```
+
+The block leaves out `eslint.useFlatConfig` (ignored on ESLint 10, where flat config is the only mode), the deprecated `typescript.tsdk` / `typescript.enablePromptUseWorkspaceTsdk`, and `tailwindCSS.experimental.classRegex` (replaced by `tailwindCSS.classFunctions`).
 
 ```jsonc
 // ❌ A personal formatter override that drifts from CI

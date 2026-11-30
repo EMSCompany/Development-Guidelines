@@ -18,7 +18,7 @@ Everything below applies regardless of library.
 ## Validation and types
 
 - Every form MUST validate with Zod. MUST NOT validate with ad-hoc conditionals or a second validation library.
-- Form value types MUST derive from the schema via `z.infer`. MUST NOT hand-write a parallel form interface.
+- Form value types MUST derive from the schema: `z.infer`, or `z.input` / `z.output` when they differ (defaults, coercion, transforms). MUST NOT hand-write a parallel form interface.
 - The schema MUST be the single source for both shape and messages.
 
 ```ts
@@ -54,7 +54,7 @@ const bugReportSchema = z.object({
 
 ## Primitives
 
-- Forms MUST be built from the registry `<Field />` family (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`, `FieldContent`). MUST NOT hand-roll label, description, or error markup.
+- Forms MUST be built from the registry `<Field />` family (`Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`, `FieldContent`, `FieldSeparator`). MUST NOT hand-roll label, description, or error markup.
 - MUST NOT use the legacy shadcn form pattern: `<Form />`, `<FormField />`, `<FormItem />`, `<FormControl />`, `<FormMessage />`.
 
 ```tsx
@@ -167,6 +167,37 @@ useForm({ defaultValues: { title: "" } }); // description and priority absent
   <FieldLegend>Plan</FieldLegend>
   <RadioGroup>{/* items */}</RadioGroup>
 </FieldSet>
+```
+
+## Keyboard and focus order
+
+### Stack C
+
+Expo apps draw edge to edge, so the window does not resize when the keyboard opens. The screen has to keep the focused input in view itself.
+
+- A focused input MUST stay visible above the on-screen keyboard.
+- Each input in a multi-field form MUST set `returnKeyType`.
+- Every input except the last MUST move focus to the next input from `onSubmitEditing`.
+- The last input's `onSubmitEditing` MUST submit the form (wiring in your library guide).
+- Credential fields MUST set `autoComplete`, and MUST allow paste and password-manager autofill (WCAG 3.3.8).
+
+```tsx
+// ✅ Return moves focus forward, the last input submits, credentials autofill
+<>
+  <Input
+    autoComplete="email"
+    keyboardType="email-address"
+    returnKeyType="next"
+    onSubmitEditing={() => passwordRef.current?.focus()}
+  />
+  <Input
+    ref={passwordRef}
+    autoComplete="current-password"
+    secureTextEntry
+    returnKeyType="done"
+    onSubmitEditing={handleSubmit}
+  />
+</>
 ```
 
 ## Client and server validation

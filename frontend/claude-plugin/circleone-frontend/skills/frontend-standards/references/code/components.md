@@ -191,9 +191,10 @@ function useFilterPanelContext() {
 - Props MUST be typed with a `type` named `XProps`, and SHOULD be destructured in the signature.
 - MUST NOT spread an unknown object onto a DOM element. Spread only an explicit, typed rest for registry pass-through.
 - Boolean props SHOULD default to `false`, named so that the default reads correctly (see [`naming.md`](./naming.md)).
+- New components MUST NOT use `forwardRef`. React 19 passes `ref` as a regular prop, and `React.ComponentProps<"…">` already types it.
 
 ```tsx
-// ✅ Named props type, explicit rest forwarded to a registry primitive
+// ✅ Named props type, explicit rest (ref included) forwarded to a registry primitive
 type IconButtonProps = {
   label: string;
 } & React.ComponentProps<typeof Button>;
@@ -201,6 +202,15 @@ type IconButtonProps = {
 export function IconButton({ label, ...rest }: IconButtonProps) {
   return <Button aria-label={label} {...rest} />;
 }
+```
+
+```tsx
+// ❌ forwardRef in new code: React 19 already passes ref as a prop
+export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
+  ({ label, ...rest }, ref) => (
+    <Button ref={ref} aria-label={label} {...rest} />
+  ),
+);
 ```
 
 ```tsx

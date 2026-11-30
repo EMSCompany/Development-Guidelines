@@ -48,18 +48,20 @@ This file does not restate rules other files own. Lint is where they are mechani
 - No barrel files, no `import *` from large libraries, subpath imports (see [`../performance.md`](../performance.md))
 - Tailwind class sorting via Prettier below; config owned by [`../code/styling.md`](../code/styling.md)
 - React Hooks rules of hooks and exhaustive-deps (see [`../code/components.md`](../code/components.md))
+- No hard-coded user-facing strings: `i18next/no-literal-string` or the project's equivalent rule (see [`../code/i18n.md`](../code/i18n.md))
 
 A rule in this list MUST NOT be weakened in a repo config. If a rule is wrong, change the baseline in this file for everyone (see [`../conventions.md`](../conventions.md)), not locally.
 
 ## Prettier
 
 - Prettier MUST be the only formatter. Code style (quotes, spacing, semicolons, line width) MUST NOT be argued in review; the formatter decides.
-- The config MUST be committed and identical across all three stacks. `prettier-plugin-tailwindcss` MUST be listed last in `plugins` so it runs after any other plugin.
+- The config MUST be committed. Every repository MUST use the options in the block below.
+- `prettier-plugin-tailwindcss` MUST be listed last in `plugins` so it runs after any other plugin.
 - `tailwindFunctions` MUST list `cn` and `cva` so classes inside them sort too. This MUST match what [`../code/styling.md`](../code/styling.md) requires.
 
 ```js
-// prettier.config.js, committed and identical in every repository
-/** @type {import("prettier").Config} */
+// prettier.config.js, committed; only tailwindStylesheet differs by stack and repository
+/** @type {import("prettier").Config & import("prettier-plugin-tailwindcss").PluginOptions} */
 export default {
   semi: true,
   singleQuote: false,
@@ -68,8 +70,18 @@ export default {
   // tailwindcss plugin MUST be last
   plugins: ["prettier-plugin-tailwindcss"],
   tailwindFunctions: ["cn", "cva"],
+  // Stacks A and B only (Tailwind v4): the CSS file that imports Tailwind (Stack A path shown)
+  tailwindStylesheet: "./app/globals.css",
 };
 ```
+
+### Stacks A and B
+
+- `tailwindStylesheet` MUST point at the CSS entry point that imports Tailwind. On Tailwind v4 the plugin reads the theme from that file; without it, custom utilities sort wrongly. The path resolves relative to the Prettier config.
+
+### Stack C
+
+On Tailwind 3 (NativeWind) the config omits `tailwindStylesheet`. The plugin finds `tailwind.config.js` in the same directory as the Prettier config.
 
 ## Pre-commit hooks
 

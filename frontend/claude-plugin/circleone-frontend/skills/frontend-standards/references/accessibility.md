@@ -11,26 +11,16 @@ Rules that depend on the DOM (HTML elements, `aria-*` attributes, CSS, `eslint-p
 
 Conformance to WCAG 2.2 AA also satisfies 2.1 AA. The criteria added in 2.2 have their own section below.
 
+The European Accessibility Act has applied to products and services sold in the EU since 28 June 2025. EN 301 549 V4.1.1, the European accessibility standard for ICT, adopts WCAG 2.2.
+
 ### Stacks A and B
 
 - `eslint-plugin-jsx-a11y` MUST pass with zero warnings.
 - A jsx-a11y rule MUST NOT be disabled inline unless a rule in this file grants a carve-out for the case. Such a disable MUST carry an `EXCEPTION(accessibility)` comment (see [`conventions.md`](./conventions.md)).
-- Accessibility CI gate: every end-to-end spec MUST run an `@axe-core/playwright` scan with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, and `wcag22aa`. Any violation MUST block merge.
-
-```ts
-// ✅ The spec ends with an axe scan; any violation fails it
-test("checkout completes", async ({ page }) => {
-  // ...flow steps
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(results.violations).toEqual([]);
-});
-```
 
 ### Stack C
 
-WCAG applies to native software as described in WCAG2ICT. jsx-a11y and axe check DOM output, so no automated scanner gates Stack C. The gate is the role and label queries in component tests (see [`testing.md`](./testing.md)) plus the manual checks at the end of this file.
+WCAG applies to native software as described in WCAG2ICT.
 
 - Accessibility props MUST come from the `accessibility*` family: `accessibilityLabel`, `accessibilityRole`, `accessibilityState`, `accessibilityHint`, and the rest.
 - MUST NOT mix `aria-*` / `role` props and `accessibility*` props on one element.
@@ -59,6 +49,27 @@ Web ARIA does not map 1:1 onto these props:
   <TrashIcon />
 </Pressable>
 ```
+
+## CI gate
+
+### Stacks A and B
+
+- Every end-to-end spec MUST run an `@axe-core/playwright` scan with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, and `wcag22aa`. Any violation MUST block merge.
+
+```ts
+// ✅ The spec ends with an axe scan; any violation fails it
+test("checkout completes", async ({ page }) => {
+  // ...flow steps
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
+```
+
+### Stack C
+
+jsx-a11y and axe check DOM output, so no automated scanner gates Stack C. The gate is the role and label queries in component tests (see [`testing.md`](./testing.md)) plus the manual checks at the end of this file.
 
 ## Semantic HTML
 

@@ -144,16 +144,18 @@ Accessible queries double as an accessibility check: if `getByRole` can't find y
 ### Stacks A and B
 
 - Vitest is the only unit/integration runner. MUST NOT introduce Jest or any other runner.
+- A repository with several packages or test environments MUST define them with `test.projects` in the root Vitest config. MUST NOT use the `workspace` option, deprecated since Vitest 3.2.
 
 ### Stack C
 
 - Jest with the `jest-expo` preset is the only unit/integration runner. MUST NOT introduce Vitest. This is Expo's supported setup; Vitest has no official React Native support.
-- Jest and `jest-expo` MUST be installed at the versions the Expo SDK expects (`npx expo install jest-expo jest`).
+- Jest and `jest-expo` MUST be installed at the versions the Expo SDK expects (`pnpm exec expo install jest-expo jest`).
 - From React Native Testing Library 14 (Expo SDK 58), `render`, `renderHook`, `fireEvent`, and `act` are async and MUST be awaited.
 
 ## File location and naming
 
-- Tests MUST live next to the code they test: either as `<name>.test.ts` / `<name>.test.tsx` beside the source file, or in a `__tests__/` folder in the same directory.
+- Tests MUST live next to the code they test: either beside the source file, or in a `__tests__/` folder in the same directory.
+- Test files MUST be named `<name>.test.ts` / `<name>.test.tsx` in either location, so every runner picks them up with its default config.
 - Unit and integration tests MUST NOT live in a separate top-level test tree.
 - Shared test setup and helpers (MSW handlers, render wrappers) MAY live in a top-level `tests/` folder.
 - `describe` MUST name the unit under test exactly (function, hook, or component name).
@@ -219,6 +221,17 @@ expect(fetchOrders).toHaveBeenCalledTimes(1);
 
 - End-to-end tests MUST use Playwright.
 - Selectors MUST target user-facing roles, labels, and text. MUST NOT use CSS/XPath selectors coupled to markup.
+- Assertions MUST be web-first (`await expect(locator)…`), which retry until the condition holds. MUST NOT wait with `page.waitForTimeout`.
+
+```ts
+// ✅ Web-first: retries until the status shows the text or the timeout expires
+await expect(page.getByRole("status")).toHaveText(/saved/i);
+```
+
+```ts
+// ❌ Reads the text once and asserts on that snapshot: flaky
+expect(await page.getByRole("status").textContent()).toMatch(/saved/i);
+```
 
 The accessibility CI gate runs an automated scan inside every end-to-end spec. It is defined in [`accessibility.md`](./accessibility.md), not here.
 
@@ -249,6 +262,7 @@ The `testID` rule covers Maestro flows only. React Native Testing Library tests 
 - Shared UI components (registry components and reusable feature components) MUST have stories covering each meaningful variant and the required loading, empty, and error states.
 - Stories are the visual spec — styling and variant appearance are reviewed there, not asserted in unit tests.
 - Interaction behavior MAY be tested in stories with `play` functions when it keeps the story self-documenting; logic-heavy behavior still belongs in Vitest.
+- Stories with `play` functions SHOULD run as tests through `@storybook/addon-vitest`. The Storybook test-runner does not support Storybook 11.
 - One-off page compositions SHOULD NOT have stories.
 
 ## Stack notes

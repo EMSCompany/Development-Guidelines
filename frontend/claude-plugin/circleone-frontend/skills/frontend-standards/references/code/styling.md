@@ -53,6 +53,7 @@ Applies to all three stacks. Stacks A and B use Tailwind v4 on the shadcn/ui reg
 
 - Class order MUST be left to `prettier-plugin-tailwindcss`. MUST NOT hand-order classes or fight the formatter.
 - The plugin MUST list `cn` and `cva` in `tailwindFunctions` so classes inside them sort too.
+- On Stacks A and B, the plugin MUST set `tailwindStylesheet` to the global stylesheet. Tailwind v4 defines the theme in CSS, so without it custom utilities and theme classes sort wrongly. On Stack C (Tailwind 3) the plugin reads `tailwind.config.js` instead.
 
 ## Registry first
 
@@ -112,21 +113,25 @@ const cls = `rounded px-2 ${tone === "danger" ? "bg-destructive text-white" : "b
 
 - MUST NOT use the `!` important modifier or `!important`, except: (a) overriding inline styles injected by a third-party script you do not control, or (b) a documented print-stylesheet override.
 - Each permitted use MUST carry an `EXCEPTION(styling)` comment that names the carve-out (see [`../conventions.md`](../conventions.md)).
+- On Stacks A and B, the modifier MUST go at the end of the utility (`z-50!`). Tailwind v4 deprecates the leading form (`!z-50`).
 
 ```tsx
 // ✅ Carve-out (a), marked at the point of use
 // EXCEPTION(styling): carve-out (a), the vendor widget sets an inline z-index we cannot reach. PR #312.
-<div className="!z-50" />
+<div className="z-50!" />
 ```
 
 ## Theme tokens
 
 - Color, radius, and shadow MUST come from semantic CSS-variable tokens (`bg-background`, `text-foreground`, `border-border`, `text-muted-foreground`, `ring-ring`). MUST NOT use Tailwind's raw palette (`bg-zinc-900`, `text-gray-500`) in app code.
 - Tokens MUST be defined once in the global stylesheet via `:root` / `.dark` plus `@theme inline`. MUST NOT declare color anywhere else.
+- On Stacks A and B, the global stylesheet MUST import `tw-animate-css` and `shadcn/tailwind.css` right after `tailwindcss`. MUST NOT use the deprecated `tailwindcss-animate` plugin.
 
 ```css
-/* ✅ globals.css: tokens in one place */
+/* ✅ globals.css: registry imports, then tokens in one place */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -209,8 +214,8 @@ A component never reaches outside its own box. This is what makes a component sa
 
 ## Passing classes to shared components
 
-- Every shared and `ui/` component MUST accept `className` and merge it last with `cn()` (clsx + tailwind-merge) so callers can override.
-- Callers pass layout and spacing through `className`. MUST NOT pass colors or internal structural classes that fight the component's own styling.
+- Every shared and `ui/` component MUST accept `className` and merge it last with `cn()` so callers can override.
+- Callers MAY pass layout and spacing through `className`. MUST NOT pass colors or internal structural classes that fight the component's own styling.
 - MUST NOT build class strings with template literals or `clsx` alone. `cn()` is required so conflicting utilities resolve in the caller's favor.
 
 ```tsx
@@ -223,7 +228,7 @@ export function Card({ className, ...rest }: CardProps) {
 }
 
 // caller
-<Card className="mt-4 p-6" />; // p-6 overrides p-4 via tailwind-merge
+<Card className="mt-4 p-6" />; // p-6 overrides p-4 via cn's conflict resolution
 ```
 
 ```tsx
@@ -231,6 +236,22 @@ export function Card({ className, ...rest }: CardProps) {
 export function Card({ className }: CardProps) {
   return <div className={`rounded-lg border bg-card p-4 ${className}`} />;
 }
+```
+
+### Stacks A and B
+
+The `cn` package is a drop-in replacement for `clsx` + `tailwind-merge`, and it supports Tailwind v4 only. Stack C keeps tailwind-merge v2.6 (see Stack C above).
+
+- The registry's `utils` module (`@/lib/utils` in the default `components.json`) SHOULD re-export `cn` from the `cn` package: `export { cn } from "cn";`. An existing `clsx` + `tailwind-merge` wrapper MAY stay until it is migrated.
+- A custom scale step added to the theme (a font size, a radius) MUST be registered in the merge config, so `cn` resolves it as a conflict. Use `createCn` from `cn/config`, or `extendTailwindMerge` on a tailwind-merge wrapper.
+
+```ts
+// ✅ lib/utils.ts: the custom text-hero step conflicts with the other font sizes
+import { createCn } from "cn/config";
+
+export const cn = createCn({
+  extend: { classGroups: { "font-size": [{ text: ["hero"] }] } },
+});
 ```
 
 ## Responsive

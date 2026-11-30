@@ -90,6 +90,7 @@ Each of these is the caller asking for reach that the props do not give it. They
 - Props MUST be typed with a `type` named `XProps`, and SHOULD be destructured in the signature.
 - MUST NOT spread an unknown object onto a DOM element. Spread only an explicit, typed rest for registry pass-through.
 - Boolean props SHOULD default to `false`, named so that the default reads correctly (see [`naming.md`](./naming.md)).
+- New components MUST NOT use `forwardRef`. React 19 passes `ref` as a regular prop, and `React.ComponentProps<"…">` already types it.
 
 ## children over render props
 
