@@ -10,9 +10,18 @@
     {
       "name": "circleone-frontend",
       "source": "./frontend/claude-plugin/circleone-frontend",
-      "description": "Circleone frontend standards: architecture, TypeScript, components, styling, forms, naming, a11y, performance, security, testing",
+      "description": "Circleone frontend standards for Stacks A (Next.js), B (Vite + React) and C (Expo): architecture, TypeScript, components, styling, state and data, forms, naming, i18n, accessibility, performance, security, testing, and tooling",
       "category": "standards",
-      "keywords": ["frontend", "react", "nextjs", "vite", "typescript", "expo"]
+      "keywords": [
+        "standards",
+        "frontend",
+        "react",
+        "nextjs",
+        "vite",
+        "expo",
+        "react-native",
+        "typescript"
+      ]
     }
   ]
 }

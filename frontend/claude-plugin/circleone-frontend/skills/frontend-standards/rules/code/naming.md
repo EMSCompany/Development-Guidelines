@@ -2,18 +2,34 @@
 
 # Naming
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first.
+Applies to all three stacks. Stack-specific reserved names are under `### Stack A` / `### Stack B` / `### Stack C` subheadings. Read [`../conventions.md`](../conventions.md) first.
 
 ## Files
 
 - All filenames MUST be kebab-case, including component files. The PascalCase lives in the identifier, not the filename.
 - A file exporting one component MUST be named after that component in kebab-case.
-- Exception: framework-reserved filenames keep their required names (`page.tsx`, `layout.tsx`, `error.tsx`, `loading.tsx`, `not-found.tsx`, `__root.tsx`, `routeTree.gen.ts`).
+- A name that a framework or tool reserves MUST keep its required form: routing and file conventions, dynamic-segment syntax, route groups, and generated files. These files are exempt from the two rules above.
+- A dot suffix that a tool reads MUST sit between the kebab-case name and the extension: tests (`.test`), stories (`.stories`), and platform files (`.ios`, `.android`, `.native`, `.web`).
+
+### Stack A
+
+Next.js reserved names:
+
+- file conventions: `page.tsx`, `layout.tsx`, `template.tsx`, `default.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `route.ts`, `proxy.ts`, `opengraph-image.tsx`;
+- segments: `[slug]`, `[...slug]`, `[[...slug]]`, `(group)`.
+
+### Stack B
+
+TanStack Router reserved names: `__root.tsx`, flat route files such as `orders.$id.tsx`, and the generated `routeTree.gen.ts`.
+
+### Stack C
+
+Expo Router reserved names: `_layout.tsx`, `+not-found.tsx`, `+native-intent.tsx`, `(group)/`, `[param].tsx`, `[...rest].tsx`. Route component names are set in [`components.md`](./components.md) (`<Name>Route`).
 
 ## Components
 
 - Component identifiers MUST be PascalCase.
-- The identifier MUST match the kebab-case filename word-for-word.
+- The identifier MUST match the kebab-case filename word-for-word. Files with a reserved name (see [Files](#files)) are exempt.
 
 ## Hooks
 
@@ -24,6 +40,7 @@ Applies to both stacks. Read [`../conventions.md`](../conventions.md) first.
 
 - Boolean variables, props, and state MUST read as a yes/no question: prefix with `is`, `has`, `should`, or `can`.
 - MUST NOT name a boolean after the thing it gates without a prefix (`open`, `disabled` as local state).
+- A prop that mirrors a platform or registry API MAY keep that API's name (`open`, `disabled`, `checked`, `required`), so it passes straight through.
 
 ## Event handlers
 
@@ -31,10 +48,14 @@ Applies to both stacks. Read [`../conventions.md`](../conventions.md) first.
 - Internal handler functions MUST be named `handleX` (`handleClick`, `handleSubmit`).
 - The two MUST line up: an `onX` prop is wired to a `handleX` function.
 
+### Stack C
+
+React Native has no `onClick`. The press handler prop is `onPress` (and `onLongPress`), wired to a `handleX` function like any other handler.
+
 ## Constants
 
 - Module-level true constants (fixed, compile-time, never reassigned) MUST be SCREAMING_SNAKE_CASE.
-- Configuration objects and derived values use the normal variable convention (camelCase), not SCREAMING_SNAKE_CASE.
+- Configuration objects and runtime-derived values MUST use camelCase. MUST NOT use SCREAMING_SNAKE_CASE for them.
 
 ## Types
 

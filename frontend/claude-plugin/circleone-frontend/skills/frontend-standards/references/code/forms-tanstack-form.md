@@ -4,40 +4,44 @@ Library-specific wiring for new projects on TanStack Form. The library selection
 
 ## Setup
 
-- The form instance MUST be created with `useForm`, with the Zod schema passed to `validators`.
+- The form instance MUST be created with `useForm`, with `validationLogic: revalidateLogic(…)` and the Zod schema under `validators.onDynamic`.
 - `defaultValues` MUST cover every field (see [`forms.md`](./forms.md)).
-- The schema is the same one used on the server (see [`forms.md`](./forms.md)).
+
+On Stack A, this is the same schema the server uses (see [`forms.md`](./forms.md)). Where the request runs depends on whether its response can carry field errors (see [Submit](#submit)).
 
 ```tsx
-import { useForm } from "@tanstack/react-form";
+import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { bugReportSchema } from "@/domains/bug-report/schema";
 
 const form = useForm({
   defaultValues: { title: "", description: "" },
-  validators: { onBlur: bugReportSchema },
-  onSubmit: async ({ value }) => {
-    await createBugReport(value);
-  },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: bugReportSchema },
+  // the request goes in validators.onSubmitAsync or onSubmit: see Submit
 });
 ```
 
 ## Validation mode
 
-- The default validator MUST be `onBlur`, matching the touched-then-revalidate behavior the team standard expects.
-- `onChange` MAY be added for a field that needs live feedback. MUST NOT rely on `onSubmit` alone for a form users edit field by field.
+- Validation MUST use `revalidateLogic` with the schema under `validators.onDynamic`.
+- Before the first submit, fields SHOULD validate on blur (`mode: "blur"`). Stack C MAY keep the default `mode: "submit"`.
+- After the first submit, fields MUST re-validate on every change (`modeAfterSubmission: "change"`, the default), so a fixed error clears while the user types.
+- MUST NOT use a blur-only validator (`validators: { onBlur: schema }`). It leaves a stale error on screen while the user types the fix, and on Stack C tapping a button does not blur the focused input.
+- An `onChange` validator MAY be added to a single field that needs live feedback (a strength meter, an availability check).
 
 ```tsx
-// ✅ Validate on blur by default
-validators: {
-  onBlur: bugReportSchema;
-}
+// ✅ Blur until the first submit, then every change
+useForm({
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: bugReportSchema },
+});
 ```
 
 ```tsx
-// ❌ Submit-only validation: no feedback until the user gives up and hits submit
-validators: {
-  onSubmit: bugReportSchema;
-}
+// ❌ Blur-only: the error stays on screen while the user types the fix
+useForm({
+  validators: { onBlur: bugReportSchema },
+});
 ```
 
 ## Fields
@@ -52,6 +56,7 @@ validators: {
   name="title"
   children={(field) => {
     const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+    const errorId = `${field.name}-error`;
     return (
       <Field data-invalid={isInvalid}>
         <FieldLabel htmlFor={field.name}>Title</FieldLabel>
@@ -62,8 +67,11 @@ validators: {
           onBlur={field.handleBlur}
           onChange={(e) => field.handleChange(e.target.value)}
           aria-invalid={isInvalid}
+          aria-describedby={isInvalid ? errorId : undefined}
         />
-        {isInvalid && <FieldError errors={field.state.meta.errors} />}
+        {isInvalid && (
+          <FieldError id={errorId} errors={field.state.meta.errors} />
+        )}
       </Field>
     );
   }}
@@ -83,7 +91,7 @@ const [title, setTitle] = useState("");
 - Text controls MUST bind `value={field.state.value}`, `onChange={(e) => field.handleChange(e.target.value)}`, and `onBlur={field.handleBlur}`.
 
 ```tsx
-// ✅
+// ✅ isInvalid and errorId as in Fields above
 <Textarea
   id={field.name}
   name={field.name}
@@ -91,6 +99,7 @@ const [title, setTitle] = useState("");
   onBlur={field.handleBlur}
   onChange={(e) => field.handleChange(e.target.value)}
   aria-invalid={isInvalid}
+  aria-describedby={isInvalid ? errorId : undefined}
 />
 ```
 
@@ -98,28 +107,46 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 
 ### Value controls (Select, Switch, RadioGroup)
 
-- These MUST bind `field.state.value` and pass `field.handleChange` directly to the control's change handler (no event unwrap).
+- These MUST bind `field.state.value` and pass only the new value to `field.handleChange` (see [`forms.md`](./forms.md#primitives)).
+- A single Select reports `null` when cleared. The handler MUST map `null` to the field's empty value (for example `""`), so the field keeps its declared type.
 
 ```tsx
-// ✅ Select
+// ✅ Select: items let the trigger show the label; blur on the trigger
+// priorities: { label: string; value: string }[]
 <Select
+  items={priorities}
   name={field.name}
   value={field.state.value}
-  onValueChange={field.handleChange}
+  onValueChange={(value) => field.handleChange(value ?? "")}
 >
-  <SelectTrigger id={field.name} aria-invalid={isInvalid}>
-    <SelectValue placeholder="Select" />
+  <SelectTrigger
+    id={field.name}
+    onBlur={field.handleBlur}
+    aria-invalid={isInvalid}
+    aria-describedby={isInvalid ? errorId : undefined}
+  >
+    <SelectValue placeholder="Select a priority" />
   </SelectTrigger>
-  <SelectContent>{/* items */}</SelectContent>
+  <SelectContent>
+    {priorities.map((item) => (
+      <SelectItem key={item.value} value={item.value}>
+        {item.label}
+      </SelectItem>
+    ))}
+  </SelectContent>
 </Select>
+```
 
-// ✅ Switch
+```tsx
+// ✅ Switch: only the checked value reaches field.handleChange
 <Switch
   id={field.name}
   name={field.name}
   checked={field.state.value}
-  onCheckedChange={field.handleChange}
+  onCheckedChange={(checked) => field.handleChange(checked)}
+  onBlur={field.handleBlur}
   aria-invalid={isInvalid}
+  aria-describedby={isInvalid ? errorId : undefined}
 />
 ```
 
@@ -134,6 +161,7 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
   mode="array"
   children={(field) => {
     const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+    const errorId = `${field.name}-error`;
     return (
       <FieldSet>
         <FieldLegend variant="label">Tasks</FieldLegend>
@@ -151,11 +179,14 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
                   else field.removeValue(field.state.value.indexOf(task.id));
                 }}
                 aria-invalid={isInvalid}
+                aria-describedby={isInvalid ? errorId : undefined}
               />
             </Field>
           ))}
         </FieldGroup>
-        {isInvalid && <FieldError errors={field.state.meta.errors} />}
+        {isInvalid && (
+          <FieldError id={errorId} errors={field.state.meta.errors} />
+        )}
       </FieldSet>
     );
   }}
@@ -187,8 +218,28 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 ```
 
 ```tsx
-// ❌ Native submit without preventDefault: full page reload, handleSubmit never runs
-<form onSubmit={() => form.handleSubmit()}>
+// ❌ Native submit without preventDefault: the page reloads before the async submit finishes
+<form onSubmit={() => form.handleSubmit()}>{/* fields */}</form>
+```
+
+Where the request runs:
+
+- A request whose response can carry field errors MUST run in `validators.onSubmitAsync` (see [Server errors](#server-errors)).
+- A request whose response cannot carry field errors MAY run in `onSubmit`.
+- Both handlers receive the form's input values, not the schema's output. When the schema has defaults, coercion, or transforms, the handler MUST pass the values through `schema.parse(value)` before using them.
+- The reset after success MUST use the `formApi` argument: `onSubmit: ({ formApi }) => formApi.reset()`. Referencing `form` inside its own `useForm` call breaks type inference (TS7022).
+
+```tsx
+// ✅ No field errors possible here, so the request stays in onSubmit; the schema trims, so parse first
+const form = useForm({
+  defaultValues: { message: "" },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: { onDynamic: feedbackSchema },
+  onSubmit: async ({ value, formApi }) => {
+    await sendFeedback(feedbackSchema.parse(value));
+    formApi.reset();
+  },
+});
 ```
 
 ## Arrays
@@ -212,16 +263,21 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
             children={(sub) => {
               const isInvalid =
                 sub.state.meta.isTouched && !sub.state.meta.isValid;
+              const errorId = `${sub.name}-error`;
               return (
                 <Field data-invalid={isInvalid}>
                   <Input
+                    id={sub.name}
                     name={sub.name}
                     value={sub.state.value}
                     onBlur={sub.handleBlur}
                     onChange={(e) => sub.handleChange(e.target.value)}
                     aria-invalid={isInvalid}
+                    aria-describedby={isInvalid ? errorId : undefined}
                   />
-                  {isInvalid && <FieldError errors={sub.state.meta.errors} />}
+                  {isInvalid && (
+                    <FieldError id={errorId} errors={sub.state.meta.errors} />
+                  )}
                 </Field>
               );
             }}
@@ -236,28 +292,67 @@ Note: TanStack Form text controls take the value, not a spread. Unlike RHF, ther
 />
 ```
 
-Note on keys: array items here are keyed by index because TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. This is the one place an index key is correct. Removal uses `field.removeValue(index)`, which keeps positions and names aligned.
+- Array items MAY be keyed by index, as [`components.md`](./components.md) allows for TanStack Form arrays. TanStack Form addresses items by positional name (`emails[${index}]`) and has no per-item id like RHF's `field.id`. Removal through `field.removeValue(index)` keeps positions and names aligned.
 
 ## Server errors
 
-- Server-side validation failures MUST be surfaced on the offending field, not by toast alone. Map the server error into the field via `form.setFieldMeta`, or set a form-level error the field renders.
+- Server-side validation failures MUST be surfaced on the offending field, not by toast alone.
+- `validators.onSubmitAsync` MUST return them as `{ fields: { <name>: { message } } }`. `<FieldError />` renders nothing for a plain string.
 
 ```tsx
-// ✅ Server error lands on the field
-onSubmit: async ({ value }) => {
-  const result = await createBugReport(value);
-  if (!result.ok) {
-    form.setFieldMeta("title", (meta) => ({
-      ...meta,
-      errorMap: { onSubmit: result.error },
-    }));
-    return;
-  }
-  form.reset();
-};
+// ✅ Server errors land on the field as { message }; onSubmit runs only when the server accepted
+const form = useForm({
+  defaultValues: { title: "", description: "" },
+  validationLogic: revalidateLogic({ mode: "blur", modeAfterSubmission: "change" }),
+  validators: {
+    onDynamic: bugReportSchema,
+    onSubmitAsync: async ({ value }) => {
+      const result = await createBugReport(value);
+      if (result.ok) return undefined;
+      return { fields: { title: { message: result.error } } };
+    },
+  },
+  onSubmit: ({ formApi }) => formApi.reset(),
+});
+```
+
+```tsx
+// ❌ A string in errorMap renders nothing, and the whole errorMap is replaced
+form.setFieldMeta("title", (meta) => ({
+  ...meta,
+  errorMap: { onSubmit: result.error },
+}));
 ```
 
 ```tsx
 // ❌ Toast only: the field stays visually valid, user cannot see what to fix
 if (!result.ok) toast.error(result.error);
+```
+
+## React Native wiring
+
+### Stack C
+
+- Text inputs MUST bind `value={field.state.value}`, `onChangeText={field.handleChange}`, and `onBlur={field.handleBlur}`.
+- There is no `<form>` element on native. Submit MUST call `form.handleSubmit()` from the submit button's `onPress` and from the last input's `onSubmitEditing`.
+
+```tsx
+// ✅ TextInput wiring and submit from the keyboard's return key
+<form.Field
+  name="email"
+  children={(field) => (
+    <Input
+      value={field.state.value}
+      onChangeText={field.handleChange}
+      onBlur={field.handleBlur}
+      returnKeyType="done"
+      onSubmitEditing={() => form.handleSubmit()}
+    />
+  )}
+/>
+```
+
+```tsx
+// ❌ Web event shape on native: TextInput has no e.target.value
+<Input onChange={(e) => field.handleChange(e.target.value)} />
 ```

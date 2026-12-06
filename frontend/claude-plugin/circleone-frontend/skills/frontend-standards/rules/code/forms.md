@@ -1,8 +1,10 @@
 > Auto-generated rules digest; example blocks are stripped. When a rule is ambiguous or you need to see the correct/incorrect pattern, read the full file: ../../references/code/forms.md
 
+> Contents: Library selection · Validation and types · Schema naming · Primitives · Error contract · Messages · Default values · Grouping · Keyboard and focus order · Client and server validation · Reset
+
 # Forms
 
-Applies to both stacks. Read [`../conventions.md`](../conventions.md) first. This file holds the rules common to every form. Library-specific wiring lives in the two guides:
+Applies to all three stacks; Stack C differences are under `### Stack C` subheadings. Read [`../conventions.md`](../conventions.md) first. This file holds the rules common to every form. Library-specific wiring lives in the two guides:
 
 - [`forms-react-hook-form.md`](./forms-react-hook-form.md)
 - [`forms-tanstack-form.md`](./forms-tanstack-form.md)
@@ -20,7 +22,7 @@ Everything below applies regardless of library.
 ## Validation and types
 
 - Every form MUST validate with Zod. MUST NOT validate with ad-hoc conditionals or a second validation library.
-- Form value types MUST derive from the schema via `z.infer`. MUST NOT hand-write a parallel form interface.
+- Form value types MUST derive from the schema: `z.infer`, or `z.input` / `z.output` when they differ (defaults, coercion, transforms). MUST NOT hand-write a parallel form interface.
 - The schema MUST be the single source for both shape and messages.
 
 ## Schema naming
@@ -29,20 +31,43 @@ Everything below applies regardless of library.
 
 ## Primitives
 
-- Forms MUST be built from the registry `<Field />` family (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`, `FieldContent`). MUST NOT hand-roll label, description, or error markup.
+- Forms MUST be built from the registry `<Field />` family (`Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`, `FieldContent`, `FieldSeparator`). MUST NOT hand-roll label, description, or error markup.
 - MUST NOT use the legacy shadcn form pattern: `<Form />`, `<FormField />`, `<FormItem />`, `<FormControl />`, `<FormMessage />`.
+
+### Stacks A and B
+
+The registry controls are built on Base UI (see [`styling.md`](./styling.md#registry-first)). Their change handlers (`onValueChange`, `onCheckedChange`) receive two arguments: the new value and an `eventDetails` object.
+
+- A control's change handler MUST forward only the value to the form library. MUST NOT pass the library's handler to the control directly.
+
+### Stack C
+
+- Stack C MUST provide a team-owned compound `Field` family (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, plus group parts as needed) in `shared/components/ui/field.tsx`, following the compound rules in [`components.md`](./components.md). MUST NOT hand-roll label or error markup elsewhere.
 
 ## Error contract
 
-A field in an invalid state MUST express it in all three places. Missing any one is a defect.
+A field in an invalid state MUST express it in all four places. Missing any one is a defect. The accessibility side of this contract is owned by [`../accessibility.md`](../accessibility.md).
 
 1. `data-invalid` on the `<Field />`.
 2. `aria-invalid` on the control (`<Input />`, `<SelectTrigger />`, `<Checkbox />`, etc.).
-3. `<FieldError />` rendered with the field's errors.
+3. `aria-describedby` on the control, pointing at the `<FieldError />` element's `id`.
+4. `<FieldError />` rendered with the field's errors and that `id`.
+
+The examples derive the error element's id from the field name: `` `${field.name}-error` ``, called `errorId` in the library guides.
+
+### Stack C
+
+Native views have no DOM attributes. An invalid field MUST instead:
+
+1. mark the `Field` invalid through its context, so the label and control style themselves;
+2. render `FieldError` with the schema message;
+3. on a failed submit, announce the first error with `AccessibilityInfo.announceForAccessibility`.
 
 ## Messages
 
 - Validation messages MUST live in the Zod schema. MUST NOT duplicate or rewrite a message in JSX.
+
+With i18n, the schema message is a translation key, translated at render time (see [`i18n.md`](./i18n.md)).
 
 ## Default values
 
@@ -52,10 +77,32 @@ A field in an invalid state MUST express it in all three places. Missing any one
 
 - Checkbox groups and radio groups MUST be wrapped in `<FieldSet>` with a `<FieldLegend>`. A single checkbox/switch does not need a fieldset.
 
-## Shared client and server validation
+## Keyboard and focus order
+
+### Stack C
+
+Expo apps draw edge to edge, so the window does not resize when the keyboard opens. The screen has to keep the focused input in view itself.
+
+- A focused input MUST stay visible above the on-screen keyboard.
+- Each input in a multi-field form MUST set `returnKeyType`.
+- Every input except the last MUST move focus to the next input from `onSubmitEditing`.
+- The last input's `onSubmitEditing` MUST submit the form (wiring in your library guide).
+- Credential fields MUST set `autoComplete`, and MUST allow paste and password-manager autofill (WCAG 3.3.8).
+
+## Client and server validation
+
+The form schema lives in the owning domain's `schema.ts` on every stack (see [`state-and-data.md`](./state-and-data.md)). Who validates on the server depends on the stack.
+
+### Stack A
 
 - The same Zod schema MUST validate on the client (form) and on the server (Server Action or Route Handler). MUST NOT duplicate the validation logic.
-- The schema lives in the domain layer and is imported by both sides (see [`state-and-data.md`](./state-and-data.md) and [`../security.md`](../security.md)).
+- The schema MUST be imported by both sides from the domain layer (see [`../security.md`](../security.md)).
+
+### Stacks B and C
+
+These stacks talk to a backend the frontend does not own. Client validation is for user feedback only: the backend validates every request independently, and its rejections land on the offending fields (see the Server errors section of your library guide).
+
+- The form schema MUST mirror the API's request contract (shape and constraints).
 
 ## Reset
 
