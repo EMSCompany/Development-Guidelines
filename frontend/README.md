@@ -7,7 +7,7 @@ Enforceable standards for Circleone frontend development.
 These standards govern frontend code across all three production stacks:
 
 - **Stack A**: Next.js 16 (App Router) + TypeScript
-- **Stack B**: React + Vite + TanStack Router + TypeScript
+- **Stack B**: React + Vite + TanStack Router + TypeScript, as a client-side SPA or server-rendered with TanStack Start
 - **Stack C**: React Native + Expo + TypeScript + TanStack Query (mobile)
 
 Shared tooling covered here: Tailwind on a custom shadcn/ui registry, Zustand/Jotai (client state), TanStack Query plus Next.js Server Actions and fetch caching (server state), Vitest + React Testing Library (Stacks A and B), Jest (`jest-expo`) + React Native Testing Library (Stack C), and ESLint + Prettier.
@@ -29,7 +29,7 @@ Then read by area:
 | Area                   | File                                                               | Covers                                                                          |
 | ---------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | Architecture (Stack A) | [`architecture/nextjs.md`](./architecture/nextjs.md)               | Folder layout, server/client split, Server Actions, caching, boundaries         |
-| Architecture (Stack B) | [`architecture/vite-react.md`](./architecture/vite-react.md)       | Folder layout, TanStack Router, loaders, code splitting, env vars               |
+| Architecture (Stack B) | [`architecture/vite-react.md`](./architecture/vite-react.md)       | Folder layout, TanStack Router, loaders, code splitting, env vars, TanStack Start |
 | Architecture (Stack C) | [`architecture/expo-react-native.md`](./architecture/expo-react-native.md) | Folder layout, Expo Router, protected routes, TanStack Query on native, env vars |
 | TypeScript             | [`code/typescript.md`](./code/typescript.md)                       | tsconfig flags, type vs interface, `any`/`unknown`, assertions                  |
 | Components             | [`code/components.md`](./code/components.md)                       | Categories, compound vs unitary structure, props, memoization, states           |

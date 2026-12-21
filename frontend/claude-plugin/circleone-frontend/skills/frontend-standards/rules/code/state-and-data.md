@@ -23,7 +23,7 @@ Pick the first home that fits. Every piece of state has exactly one owner.
 On Stack A, TanStack Query is used only for data that must be fetched in the browser (polling, infinite scroll, client-driven search). Everything else is read in Server Components.
 
 - TanStack Query MUST be v5.
-- An app MUST create one `QueryClient` and provide it once at the root.
+- An app MUST create one `QueryClient` and provide it once at the root. A server-rendered Stack B app (TanStack Start) creates one per request on the server, in `getRouter()`, and `setupRouterSsrQueryIntegration` provides it (see [`../architecture/vite-react.md`](../architecture/vite-react.md)).
 - `staleTime` MUST be set once as an app-wide default on the `QueryClient`. A query MAY override it with a stated reason.
 - Stack B route loaders set `staleTime: "static"` at the loader call site only (see [`../architecture/vite-react.md`](../architecture/vite-react.md)). It MUST NOT appear in a shared `queryOptions` factory.
 - Every query MUST be defined as a `queryOptions` factory in the owning domain's `queries.ts`. Components MUST NOT build `queryKey` / `queryFn` inline.

@@ -28,7 +28,7 @@ export default function order_summary() {}
 
 ### Stack B
 
-TanStack Router route files export `Route` as a named export, so the exception does not arise.
+TanStack Router route files export `Route` as a named export, so the exception does not arise. On TanStack Start, `src/server.ts` default-exports the server entry, which Start requires; it holds no component.
 
 ### Stack C
 

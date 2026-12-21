@@ -20,7 +20,7 @@ Examples are illustrative fragments. Follow the APIs and patterns they show, not
 
 1. **Identify the stack** of the repository you are working in:
    - **Stack A** — `package.json` depends on `next` (Next.js 16, App Router).
-   - **Stack B** — `package.json` depends on `vite` and `@tanstack/react-router`.
+   - **Stack B** — `package.json` depends on `vite` and `@tanstack/react-router`. If it also depends on `@tanstack/react-start`, the app is server-rendered: the "TanStack Start (server-rendered apps)" section of `rules/architecture/vite-react.md` applies too, and so do the TanStack Start bullets under `### Stack B` in `rules/security.md`.
    - **Stack C** — `package.json` depends on `expo` and `react-native`.
    - Rules apply to every stack unless a file has explicit `### Stack A` / `### Stack B` / `### Stack C` subheadings; then apply only the matching one.
    - Tailwind and the component registry apply to Stack C through NativeWind and the native registry; see the `### Stack C` subheadings in `rules/code/styling.md` and `rules/code/components.md`.
@@ -60,7 +60,7 @@ Read every file whose area the change touches. Most changes touch several (a new
 | Change touches | Read |
 | --- | --- |
 | Folder layout, routing, data fetching, Server Actions, caching (Stack A) | `rules/architecture/nextjs.md` |
-| Folder layout, TanStack Router, loaders, code splitting, env vars (Stack B) | `rules/architecture/vite-react.md` |
+| Folder layout, TanStack Router, loaders, code splitting, env vars, TanStack Start (entry files, server functions and routes, server-only code) (Stack B) | `rules/architecture/vite-react.md` |
 | Folder layout, Expo Router, protected routes, TanStack Query on native, env vars, native projects (Stack C) | `rules/architecture/expo-react-native.md` |
 | Any TypeScript (types, assertions, tsconfig) | `rules/code/typescript.md` |
 | Components, compound vs unitary structure, props, conditional rendering, loading/empty/error states | `rules/code/components.md` |
