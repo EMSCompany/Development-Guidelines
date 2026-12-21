@@ -10,11 +10,12 @@ Applies to all three stacks. Rules that only make sense in a browser (CSP, `dang
 
 - Every value crossing a boundary (network response, form, URL or search params, route params, `postMessage`, storage, file) MUST be parsed and validated with Zod before use. MUST NOT treat a TypeScript type as a runtime guarantee.
 - API responses MUST be validated with `.parse` / `.safeParse`. MUST NOT cast an untrusted payload with `as`.
-- Client-side validation is UX, not security. The same validation MUST run on the server (Server Action, route handler, or API). See [`code/forms.md`](./code/forms.md) and [`code/state-and-data.md`](./code/state-and-data.md).
+- Client-side validation is UX, not security. The same validation MUST run on the server (Server Action, server function, route handler, or API). See [`code/forms.md`](./code/forms.md) and [`code/state-and-data.md`](./code/state-and-data.md).
 
 ### Stack B
 
 - URL and search params MUST be validated with `validateSearch` (Zod) on the route before any component reads them.
+- On TanStack Start, a server function and a server route are HTTP endpoints that anyone can call with any input. A server function that takes input MUST validate it with `.validator()`: a Zod schema, or for `FormData` a function that reads the fields and parses them with Zod. A server route handler MUST parse its params, query and body with Zod before use.
 
 ### Stack C
 
@@ -61,6 +62,12 @@ A native app has no `httpOnly` cookie jar. The platform keystore (iOS Keychain, 
 ### Stack A
 
 - Server Actions and route handlers MUST verify the caller's identity and permission before doing work. A Proxy (`proxy.ts`) redirect is a convenience, not the authorization.
+
+### Stack B
+
+- On TanStack Start, a server function or server route that reads or changes protected data MUST verify the caller's identity and permission inside its handler, or in a middleware declared on it. A redirect in a route's `beforeLoad` is a convenience, not the authorization: the endpoint is reachable without the page.
+- The caller's identity MUST come from the session the server reads, never from `context` that a client middleware sent.
+- A server route that changes data under cookie authentication MUST declare `createCsrfMiddleware()` in its `server.middleware`. The CSRF check in `start.ts` covers server functions only. Details are in [`architecture/vite-react.md`](./architecture/vite-react.md).
 
 ## Transport
 
@@ -146,6 +153,10 @@ export default nextConfig;
 ### Stack B
 
 - The SPA is served statically, so it MUST use a hash-based strict CSP: `script-src 'sha256-…' 'strict-dynamic'; object-src 'none'; base-uri 'none'`.
+- A TanStack Start app that renders its pages per request MUST use a nonce-based strict CSP instead: `script-src 'nonce-…' 'strict-dynamic'; object-src 'none'; base-uri 'none'`. Its pages carry inline scripts that differ per response, so they cannot be hashed when the app is built. The server MUST send the policy as a response header with every page; Start sends none itself.
+- The nonce MUST be new for every response and come from a cryptographic random source, with at least 128 bits. It MUST be passed to the router as `ssr: { nonce }` when `getRouter()` creates the router: Start reads it before the page loads and puts it on the scripts it renders.
+- A response that carries a nonce MUST NOT be reused from a cache (`Cache-Control: no-store` or `no-cache`).
+- A page prerendered at build time cannot carry a per-response nonce. It MUST be built without one, and its policy MUST list the hash of every inline script on that page. Start does not compute those hashes.
 - The CSP MUST NOT include `'unsafe-inline'` or `'unsafe-eval'` for scripts.
 - Third-party hosts MUST NOT be added to `script-src`. The approval issue is the record of which scripts may load.
 

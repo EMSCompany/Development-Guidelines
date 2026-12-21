@@ -27,7 +27,7 @@ Examples are illustrative fragments. They may leave out imports, types, and surr
 Three production stacks exist:
 
 - **Stack A**: Next.js 16 (App Router) + TypeScript
-- **Stack B**: React + Vite + TanStack Router + TypeScript
+- **Stack B**: React + Vite + TanStack Router + TypeScript, as a client-side SPA or server-rendered with TanStack Start
 - **Stack C**: React Native + Expo + TypeScript + TanStack Query (mobile)
 
 Rules apply to every stack unless a file states otherwise under an explicit stack subheading. When a file has `### Stack A` / `### Stack B` / `### Stack C` subheadings for a topic, apply only the one matching the repository you are in. Tailwind and the component registry apply to all three stacks: on Stack C through NativeWind and the native registry, with the differences under `### Stack C` subheadings in [`code/styling.md`](./code/styling.md) and [`code/components.md`](./code/components.md). Cross-platform tooling (TypeScript, Zod, Zustand, Jotai, TanStack Query, ESLint, Prettier, testing) is governed identically across all three stacks unless stated. Rules that only make sense in a browser DOM (semantic HTML, CSS files, DOM attributes) do not bind Stack C; their intent (accessibility, consistent styling) still does.
@@ -128,7 +128,7 @@ A change is done only when all of the following hold. A reviewer MUST NOT approv
 | Term             | Meaning in these standards                                                         |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | **Stack A**      | The Next.js 16 App Router application.                                             |
-| **Stack B**      | The Vite + React + TanStack Router application.                                    |
+| **Stack B**      | The Vite + React + TanStack Router application, as an SPA or on TanStack Start.    |
 | **Stack C**      | The React Native + Expo mobile application.                                        |
 | **Registry**     | The custom component registry built on shadcn/ui with Base UI primitives (Stacks A and B). The source of UI primitives. |
 | **Boundary**     | A point where untrusted data enters the app (network, form, URL, storage, file).   |

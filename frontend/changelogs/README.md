@@ -13,4 +13,5 @@ What changed in the frontend standards and the `circleone-frontend` plugin, and 
 
 ## Entries
 
+- [2026-12-21: TanStack Start in Stack B](./2026-12-21-tanstack-start-structure.md)
 - [2026-11-30: Standards audit update](./2026-11-30-standards-audit-update.md)

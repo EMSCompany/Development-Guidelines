@@ -20,7 +20,9 @@ Next.js reserved names:
 
 ### Stack B
 
-TanStack Router reserved names: `__root.tsx`, flat route files such as `orders.$id.tsx`, and the generated `routeTree.gen.ts`.
+TanStack Router reserved names: `__root.tsx`, flat route files such as `orders.$id.tsx`, pathless layout routes such as `_app.tsx`, and the generated `routeTree.gen.ts`.
+
+TanStack Start adds the entry files `router.tsx`, `client.tsx`, `server.ts` and `start.ts`, and the suffixes `.server.ts` and `.client.ts`, which Start checks. `.functions.ts` is these standards' suffix for a file of server functions (see [`../architecture/vite-react.md`](../architecture/vite-react.md)).
 
 ### Stack C
 

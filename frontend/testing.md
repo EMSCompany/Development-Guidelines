@@ -274,6 +274,7 @@ The `testID` rule covers Maestro flows only. React Native Testing Library tests 
 ### Stack B
 
 - Route loaders are plain functions — test them directly with mocked boundaries. MUST NOT spin up the router to test loader logic.
+- On TanStack Start, test files MUST NOT live under `src/routes/`: the route generator treats a script file there as a route. Test the feature screen or the domain module instead.
 
 ### Stack C
 
